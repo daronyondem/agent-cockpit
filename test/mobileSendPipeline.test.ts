@@ -111,6 +111,89 @@ test.each([false, true])('mobile blocks duplicates/stale callbacks and preserves
   } finally { await view.close(); }
 });
 
+test.each(['immediate', 'queued'])('mobile %s sends persist Antigravity runtime-default clearing without changing other effort requests', async path => {
+  const cases = [
+    { backend: 'antigravity', savedEffort: 'high', selectedEffort: undefined, outgoingEffort: null, localEffort: undefined },
+    { backend: 'antigravity', savedEffort: undefined, selectedEffort: undefined, outgoingEffort: undefined, localEffort: undefined },
+    { backend: 'antigravity', savedEffort: 'high', selectedEffort: 'low', outgoingEffort: 'low', localEffort: 'low' },
+    { backend: 'copilot', savedEffort: 'high', selectedEffort: undefined, outgoingEffort: null, localEffort: 'high' },
+    { backend: 'codex', savedEffort: 'high', selectedEffort: undefined, outgoingEffort: undefined, localEffort: 'high' },
+  ];
+  for (const scenario of cases) {
+    (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+    const root = createRoot(document.createElement('div'));
+    const original = { id: 'fixture', backend: scenario.backend, cliProfileId: 'profile', model: 'selected-model',
+      ...(scenario.savedEffort ? { effort: scenario.savedEffort } : {}), messages: [], messageQueue: [] };
+    let conversation: any = original;
+    const activeConversationRef = { current: conversation };
+    let selectedEffort = scenario.savedEffort;
+    let streaming = path === 'queued';
+    let draft = 'Use runtime default';
+    let acknowledge!: (response: unknown) => void;
+    const sendMessage = jest.fn((_id: string, _body: unknown) => new Promise(resolve => { acknowledge = resolve; }));
+    const saveQueue = jest.fn(async (_id: string, queue: unknown[]) => queue);
+    const onError = jest.fn();
+    let pipeline: any;
+    function Harness() {
+      pipeline = useSendPipeline({
+        activeConversation: conversation, activeConversationRef, clientRef: { current: { sendMessage, saveQueue } },
+        selectedBackendID: scenario.backend, selectedBackend: scenario.backend, selectedCliProfileId: 'profile',
+        selectedModel: 'selected-model', selectedEffort, draft, pendingAttachments: [], isStreaming: streaming,
+        setDraft: (value: string) => { draft = value; }, setPendingAttachments: jest.fn(),
+        setErrorMessage: jest.fn(), setPendingInteraction: jest.fn(), setInteractionAnswer: jest.fn(),
+        setStreamText: jest.fn(), setShowStreamPlaceholder: jest.fn(), setIsStreaming: (value: boolean) => { streaming = value; },
+        setActiveStreamIDs: jest.fn(), setActiveConversation: (update: (value: any) => any) => { conversation = update(conversation); },
+        startStream: jest.fn(), markStreamFinished: jest.fn(), recoverActiveStream: jest.fn().mockResolvedValue(false), onError,
+      });
+      return null;
+    }
+    let sending: Promise<void> | undefined;
+    try {
+      await act(async () => { root.render(createElement(Harness)); });
+      selectedEffort = scenario.selectedEffort;
+      await act(async () => { root.render(createElement(Harness)); });
+      if (path === 'queued') {
+        await act(async () => { await pipeline.sendDraft(); });
+        expect(sendMessage).not.toHaveBeenCalled();
+        expect(conversation.effort).toBe(scenario.savedEffort);
+        expect(conversation.messageQueue).toEqual([{ content: 'Use runtime default', attachments: undefined }]);
+        streaming = false;
+        await act(async () => { root.render(createElement(Harness)); });
+      }
+      await act(async () => {
+        sending = path === 'queued' ? pipeline.drainNextQueuedMessage(conversation) : pipeline.sendDraft();
+      });
+      expect(sendMessage).toHaveBeenCalledTimes(1);
+      expect(sendMessage).toHaveBeenCalledWith('fixture', expect.objectContaining({
+        content: 'Use runtime default', backend: scenario.backend, cliProfileId: 'profile', model: 'selected-model',
+        effort: scenario.outgoingEffort,
+      }));
+      const body = JSON.parse(JSON.stringify(sendMessage.mock.calls[0][1]));
+      if (scenario.outgoingEffort === undefined) expect(body).not.toHaveProperty('effort');
+      else expect(body.effort).toBe(scenario.outgoingEffort);
+      if (scenario.localEffort === undefined) expect(conversation).not.toHaveProperty('effort');
+      else expect(conversation.effort).toBe(scenario.localEffort);
+      expect(activeConversationRef.current).toBe(conversation);
+      await act(async () => {
+        acknowledge({ userMessage: { id: 'server-user', role: 'user', content: 'Use runtime default' }, streamReady: true });
+        await sending;
+      });
+      if (scenario.localEffort === undefined) expect(conversation).not.toHaveProperty('effort');
+      else expect(conversation.effort).toBe(scenario.localEffort);
+      expect(conversation.messages).toEqual([{ id: 'server-user', role: 'user', content: 'Use runtime default' }]);
+      expect(conversation.messageQueue).toEqual([]);
+      expect(original.effort).toBe(scenario.savedEffort);
+      expect(onError).not.toHaveBeenCalled();
+    } finally {
+      await act(async () => {
+        acknowledge?.({ userMessage: { id: 'server-user', role: 'user', content: 'Use runtime default' }, streamReady: true });
+        await sending;
+        root.unmount();
+      });
+    }
+  }
+});
+
 function messageSendFixture() {
   const sendMessage = jest.fn().mockResolvedValue({ userMessage: { id: 'server-user', role: 'user', content: 'Blue' }, streamReady: true });
   const startStream = jest.fn();

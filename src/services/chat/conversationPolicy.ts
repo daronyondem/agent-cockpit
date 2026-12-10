@@ -15,7 +15,7 @@ export function effectiveEffort(
 ): EffortLevel | undefined {
   if (!requested || !model) return undefined;
   // CoCo's catalog is profile-local; its native configuration validates effort.
-  if (backend === 'cortex-code') return CONTRACT_EFFORT_LEVELS.includes(requested) ? requested : undefined;
+  if (backend === 'cortex-code' || backend === 'antigravity') return CONTRACT_EFFORT_LEVELS.includes(requested) ? requested : undefined;
   const supported = modelOption?.supportedEffortLevels;
   if (!supported || supported.length === 0) return undefined;
   if (supported.includes(requested)) return requested;

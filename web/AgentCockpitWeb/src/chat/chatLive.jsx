@@ -9,6 +9,7 @@ import { useBackendList, useCliProfileSettings, useConversationSelector, shallow
 import { hiddenStreamErrorMessageIds } from './messageParsing';
 import { collapseProgressRuns, messageScrollSignature } from './messageModel.js';
 import { backendIdForProfile, workspaceRefForConv } from './chatHelpers.js';
+import { chooseUnavailableResetProfile, runnableResetProfiles, storedResetProfileUnavailable } from './resetProfiles';
 import { AgentIndexProvider } from './toolRuns.jsx';
 import { FileViewerContext, ImageLightbox } from './messageContent.jsx';
 import { MessageBubble, PinStrip, ProgressBreadcrumbBubble, ResetProgressBubble } from './messageFeed.jsx';
@@ -583,12 +584,23 @@ export function ChatLive({ convId, onArchived, onDeleted, onOpenMemoryUpdate, on
 
   async function handleReset(anchor){
     if (streaming || sending) return;
-    const activeProfiles = Array.isArray(cliProfiles) ? cliProfiles.filter(p => p && !p.disabled) : [];
+    const savedProfiles = Array.isArray(cliProfiles) ? cliProfiles.filter(Boolean) : [];
+    const activeProfiles = runnableResetProfiles(savedProfiles);
+    const storedProfileUnavailable = storedResetProfileUnavailable(savedProfiles, conv);
     const storedProfileMissing = profileLocked
       && !!conv.cliProfileId
       && !activeProfiles.some(p => p.id === conv.cliProfileId);
     let resetProfile = null;
-    if (storedProfileMissing) {
+    if (storedProfileUnavailable) {
+      if (!activeProfiles.length) {
+        toast.error({ title: 'No replacement CLI profile', message: 'Configure a runnable profile before resetting this unavailable conversation.' });
+        return;
+      }
+      resetProfile = await chooseUnavailableResetProfile(activeProfiles, choices => dialog.choice({ anchor, title: 'Choose a replacement CLI profile',
+        body: 'The saved harness is unavailable. Choose the profile for the new session. It may summarize the previous discussion; no provider is selected automatically.',
+        confirmLabel: 'Use profile', choices }));
+      if (!resetProfile) return;
+    } else if (storedProfileMissing) {
       const backendMatches = activeProfiles.filter(p => backendIdForProfile(p) === conv.backend);
       resetProfile = activeProfiles.find(p => p.id === state.composerCliProfileId)
         || (backendMatches.length === 1 ? backendMatches[0] : null)

@@ -502,6 +502,7 @@ describe('buildDigestPrompt', () => {
     expect(prompt).toContain('Review the source range');
     expect(prompt).toContain('Return only additional entries');
     expect(prompt).toContain('If nothing important was missed');
+    expect(prompt).toContain('return exactly NO_ADDITIONAL_ENTRIES');
   });
 });
 
@@ -929,6 +930,31 @@ Shared body from chunk ${call}.`;
     );
     expect(md).toContain('Shared body from chunk 1.');
     expect(md).toContain('Shared body from chunk 2.');
+  });
+
+  test.each(['NO_ADDITIONAL_ENTRIES', '   NO_ADDITIONAL_ENTRIES\n', '', 'Nothing was missed.', '```NO_ADDITIONAL_ENTRIES```'])('gleaning has an explicit zero-addition contract (%j)', async glean => {
+    const settings = await chatService.getSettings();
+    await chatService.saveSettings({ ...settings, knowledgeBase: { ...settings.knowledgeBase,
+      digestionCliBackend: STUB_BACKEND_ID, kbGleaningEnabled: true } });
+    const rawId = await seedRaw('Synthetic glean source', 'zero-glean.md');
+    const primary = '---\ntitle: Base\nslug: base\nsummary: Base extraction.\ntags: []\n---\nBase body.';
+    backend.runSessionShotImpl = async () => [primary, 'NO_ADDITIONAL_ENTRIES'];
+    const first = await digestion.enqueueDigest(hash, rawId);
+    expect(first.error).toBeUndefined();
+    const db = chatService.getKbDb(hash)!;
+    const previous = db.listEntries({ rawId });
+    backend.runSessionShotImpl = async () => [primary.replace('Base body.', 'Replacement body.'), glean];
+    const result = await digestion.enqueueDigest(hash, rawId);
+    const valid = !glean.trim() || glean.trim() === 'NO_ADDITIONAL_ENTRIES';
+    if (valid) {
+      expect(result.error).toBeUndefined(); expect(result.entryIds).toHaveLength(1);
+    } else {
+      expect(result.error).toBeDefined(); expect(result.entryIds).toEqual([]);
+      expect(db.listEntries({ rawId })).toEqual(previous);
+      expect(db.getRawById(rawId)?.status).toBe('failed');
+    }
+    expect(backend.sessionCalls).toHaveLength(2);
+    expect(backend.calls).toHaveLength(0);
   });
 
   test('merged structure chunks store range lineage without a misleading single node', async () => {

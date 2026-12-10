@@ -1,6 +1,52 @@
 # 4. Backend Services
 
+Antigravity PNG preparation belongs in `backends/antigravityAttachments.ts`:
+conversation upload-root for chat, explicit server-owned parents for processors,
+no prose-path promotion. Reviewed1.5.9/gemini-3.8-flash and explicit native image
+capability are required. PNG bytes use scoped non-symlink immutable regularfile
+reads, decode/dimension/count/byte bounds and literal ACP blocks. HTTP chat checks
+before history/start; OCR checks its uploadroot before using processor authority.
+Native turn/processor prepare after configuration and recheck cancellation before
+dispatch. Processor deadline includes preparation and cleanup; no automatic retry.
+KB requests PNGsiblings while preserving originals. Other image models/direct
+formats/PDF/audio/video/artifacts and strict Memory stay unavailable.
+
+`BackendCleanupError` is the generic service-visible runtime-drain failure
+boundary exported by the backend base module. Antigravity processor/turn cleanup
+raises it after failed owned cleanup while retaining native admission barriers.
+Workspace Context must propagate that typed failure and record failed even when
+its caller AbortSignal is already aborted; ordinary cancellation still records
+stopped. Context imports no harness-specific runtime to make this distinction.
+
+Antigravity's prepared unattended APIs override both `runOneShot` and
+`runSessionShot` through the dedicated `AntigravityShots` owner. Default/false
+allowTools and attachments reject; approved jobs use explicit profile, native
+default mode, correlated exact once-only command/current Cockpit MCP grants and
+one deadline across startup/preparation/all prompts/cleanup. Failed tools,
+unsupported human interactions or empty final output fail the call, no automatic
+retry or inherited sequential transcript replay. Shutdown awaits all owners even
+after one rejects, and failed processor cleanup blocks new native starts across
+unique job IDs. Native processor proof enables explicit toolEnabled/sequential
+roles; restrictedText/media stay false and no legacy processor fallback is used.
+
 [← Back to index](SPEC.md)
+
+Installed Antigravity local text chat is registered through dedicated native
+owner/turn/adapter modules, specified in [spec-antigravity.md](spec-antigravity.md).
+Readiness orchestration lives in `antigravityReadiness.ts`; safe typed local reasons
+survive transport validation without exposing native RPC text/data. One fresh check
+reuses its own catalog. All Antigravity owners (chat, idle cache, catalog,
+processors and Check login) share `AntigravityAdmission` (`BackendCleanupError`)
+failed-drain authority, wired by the application router and bound to
+`AntigravitySessions`. Optional model metadata configures a
+disposable session without inference, retains the original default model and offers
+effort only for the confirmed selection. Missing effort controls remain absent.
+Settings/catalog browser acceptance and full regression evidence are scoped in the
+Antigravity specification; they do not verify entitlement to every offered model.
+The initial scope requires reviewed macOS arm64/1.5.9 and shared terminal login;
+identity pins, awaited scoped cleanup/failure barriers and no replay remain
+mandatory. Processor/media/guided-login/install/update/goals remain independently
+unavailable. This is not universal containment or public-policy certification.
 
 ---
 
@@ -551,7 +597,11 @@ reject all routine scopes.
 uses `ChatService.listRoutinesEnabledWorkspaceHashes()` to discover active
 enabled workspaces, loads enabled scheduled routines, checks interval, weekday,
 timezone, and optional time-window eligibility, then starts due runs in the
-background. Scheduler failures are logged and do not block other workspaces.
+background. Already starting/running routines are skipped before the tick's
+scheduled-start count is incremented, including runs overdue by a full interval.
+That count does not prove completion; the owning run promise retains the lock
+through adapter cleanup and terminal persistence. Scheduler failures are logged
+and do not block other workspaces.
 
 `TelegramRoutineNotifier` is the first outreach channel. Global Settings stores
 the shared Telegram bot token at `settings.integrations.telegram.botToken`,
@@ -710,6 +760,14 @@ Files missing on disk during migration are still inserted with `sha256 = rawId` 
   - **`unknown`** — catch-all (including "KB disabled mid-run" and config errors).
 - **Entry parsing** — Output is split on `---`-separated entry boundaries. Each chunk is parsed as YAML frontmatter + markdown body and validated against `ParsedEntry` (`title`, `slug`, `summary`, `tags[]`, `body`). The body accumulation loop distinguishes entry-boundary `---` lines from markdown horizontal rules within the body by peeking ahead: when `---` is encountered, the parser scans forward past blank lines and checks whether the next non-blank line matches `title:` (the required first frontmatter field). If it does, the `---` is treated as a new entry boundary; otherwise it is included in the current entry's body as a horizontal rule. The parser is lenient about common CLI output quirks: leading/trailing triple-backtick code fences (e.g. `` ```yaml ... ``` ``) are stripped, preamble prose before the first `---` fence is skipped, and frontmatter keys are lowercased before lookup so `Title:` and `TITLE:` both resolve to `title`. Malformed chunks raise `DigestParseError`, schema violations raise `DigestSchemaError` — both are caught internally and classified. On `malformed_output` or `schema_rejection` failures, the raw CLI output is dumped to `knowledge/digest-debug/<rawId>-<iso>.txt` and the debug path is appended to the error message so the user can inspect exactly what the CLI returned.
 - **Strict chunk mode** — The service parses every chunk's primary output and optional gleaning output before deleting stale entries. If any chunk fails, the raw is marked `failed` and previous entries/source lineage remain in place. The Raw tab's Retry button re-runs that raw after the underlying issue is fixed.
+
+- **Zero-addition gleaning** — The shared second-turn prompt requires the exact
+  standalone `NO_ADDITIONAL_ENTRIES` text if nothing important was missed. The
+  service recognizes this literal marker before entry parsing. Legacy blank
+  output remains a zero-addition result where the adapter accepts it, but native
+  Antigravity rejects empty results. Nonempty nonmarker prose that parses to zero
+  entries is malformed output; the whole raw remains failed without replacing
+  its earlier entries or lineage. The marker is not an initial-extraction success.
 - **Entry lineage + dedupe** — Each parsed entry is paired with the chunk source range that produced it. Before writing, the digest run merges clear duplicates within the same raw: exact slug matches merge first, then normalized title matches. The first entry's title/slug remain canonical; summaries and bodies are appended when the later duplicate carries non-identical content, tags are unioned in first-seen order, and all distinct source ranges are preserved. Non-matching entries remain separate; there is no LLM semantic merge in this pass.
 - **Entry serialization** — `stringifyEntry(entry, opts?)` converts a `ParsedEntry` back to YAML frontmatter + markdown body. The frontmatter always includes `title`, `slug`, `summary`, `tags[]`, and `schemaVersion` in a deterministic order. Optional temporal metadata — `uploadedAt` (ISO 8601 from the raw row's `uploaded_at`) and `digestedAt` (ISO 8601 timestamp of the digestion run) — is appended to the frontmatter when provided via `StringifyEntryOptions`. Values containing YAML-special characters (colons, quotes) are auto-quoted.
 - **Entry frontmatter format** — Each `entry.md` on disk has the following YAML frontmatter fields:
@@ -757,6 +815,17 @@ Files missing on disk during migration are still inserted with `sha256 = rawId` 
 - **Concurrency** — `Settings.knowledgeBase.cliConcurrency` (default 2, max 10) controls parallel CLI calls within each batch. Batches within a phase are sequential; CLI calls within a batch are parallel. The same setting governs ingestion + digestion + dreaming pipelines uniformly (renamed from `dreamingConcurrency`; legacy key auto-migrated on read).
 - **Operation types** — The CLI returns `{ "operations": [...] }` JSON with 10 supported ops: `create_topic`, `update_topic`, `merge_topics`, `split_topic`, `delete_topic`, `assign_entries`, `unassign_entries`, `add_connection`, `update_connection`, `remove_connection`. All ops are parsed and validated by `parseDreamOutput()` then applied transactionally by `applyOperations()` (`src/services/knowledgeBase/dreamOps.ts`). Connection operations pre-check that both endpoint topics exist and return explicit `connection skipped` warnings instead of surfacing raw SQLite foreign-key failures. Dream runs pass `{ runId }` into `applyOperations()`, and every mutating topic op writes a `synthesis_topic_history` row: create (`created`), update (`updated` with old/new content and current entry IDs), merge (`merged_into` rows for removed source topics), split (`split_from` on the source topic with JSON-encoded replacement topic summaries), and delete (`deleted`).
 - **Run tracking** — `_run()` generates a UUID `run_id` once the workspace DB is available and inserts `synthesis_runs(status='running', mode='incremental'|'redream')` before the MCP session and CLI work. The `finally` block finishes the row as `completed`, `failed`, or `stopped` with `completed_at`; fatal errors and nonfatal warning summaries are recorded in `error_message`. Pre-flight failures before a workspace DB is available do not create run rows.
+
+- **No-op no-retry synthesis** — When `allowAutomaticOneShotRetry` is false,
+  cold-start/synthesis/new-topics output with no parsed operations rejects the
+  batch even when an empty operations array has no parser warnings. Pending
+  entries must not be cleared or counted processed merely because native
+  inference ended normally. This does not prohibit legitimate empty verification,
+  connection discovery or reflection results, change retry-enabled adapters, or
+  roll back earlier/partially valid operations. Invalid-output debug logging
+  remains one attempt. Batch failures retain the existing completed-with-errors
+  synthesis-run semantics; a re-dream which already passed preflight can wipe the
+  old graph before subsequent execution fails, and does not promise rollback.
 - **Error handling** — For retry-enabled adapters, each batch is retried once on thrown failure (`_runCliWithRetry`). Every parse call site additionally goes through `_runCliAndParseWithRetry<T>(adapter, prompt, options, parse, hash, phase)`, which also retries once when the parser reports a JSON-extraction or JSON-parse failure (detected by `hasParseFailure(warnings)`, which matches `/json parse error|no json (object )?found/i`). Structural/schema warnings (e.g. "missing X array", unknown op types) are **not** retried — a retry would not meaningfully change them. When a parse retry is malformed or empty after an initial parse failure, the wrapper throws instead of returning the unusable result; the batch cannot apply operations, increment its processed count, or clear pending synthesis flags. The raw failed outputs are written to `<kb-knowledge-dir>/_dream_debug/parse-failure-<phase>-<ISO-timestamp>.txt` (best-effort; never throws). `<phase>` is one of `verification`, `synthesis`, `new-topics`, `cold-start`, `discovery`, `reflection`. If the first CLI attempt returns no output at all, the wrapper returns `null` — callers preserve their existing empty-output skip behavior (entries stay `needs_synthesis = 1`). Failed batches are skipped; their entries keep `needs_synthesis = 1` for the next run. Dream timeout: 1 200 000 ms (20 minutes per CLI call).
 - **Pre-flight check** — At run start, `checkOllamaHealth(cfg)` is called. If Ollama is unreachable, a warning is logged and retrieval routing is skipped (falls through to cold start).
 - **God-node detection** — After each dream run, `detectGodNodes()` identifies topics with entry count or connection count > 3× the average (minimum 10). Flagged topic IDs are stored in `synthesis_meta.god_nodes` and surfaced in the Synthesis tab UI with a star badge.
@@ -952,7 +1021,22 @@ segments are excluded on export and rejected on import, including empty ZIP
 directories and checksum-valid manifest files. The full-root schema, integrity
 checks, backup and REPLACE guards are unchanged. See
 [CoCo C50](spec-cortex-code.md#p8-c50--full-data-root-migration) for exact paths,
-portability limits and fixture coverage.
+ports, portability limits and fixture coverage.
+
+Antigravity-specific passive migration checks and runtime exclusions belong to
+`src/services/antigravityMigration.ts`. Antigravity profiles add a manifest/preview
+warning (`ANTIGRAVITY_MIGRATION_WARNING`) that standalone `agy` executables,
+shared terminal keyring credentials and native session storage outside
+`AGENT_COCKPIT_DATA_DIR` are not exported. Post-import checks passively inspect
+the profile (`configDir`/auth-env boundaries without disclosing env values),
+reviewed standalone 1.5.9 macOS arm64 executable SHA-256 and packaged process
+helper manifest without executing `profile.command` or starting ACP/login/inference,
+and always return an unchecked-auth warning directing the user to Check login.
+Reserved Antigravity `mkdtemp` scratch segments (`agent-cockpit-antigravity-check-*`,
+`cockpit-antigravity-*`, `ag-*` probe prefixes and `agy-packaging-*`) are excluded
+on export and rejected on import (including empty ZIP directories and manifest-only
+entries), while preserving exact `REPLACE` confirmation, SHA-256 checksums,
+backup-before-replace and explicit profile/processor/conversation selections.
 
 ## 4.2 Backend Adapter System
 
@@ -1076,7 +1160,7 @@ in [ADR-0092](adr/0092-integrate-grok-build-through-acp-and-native-extensions.md
 
 **Usage (`copilotUsage.ts`):** SDK chat reads reconciled native metrics before/after the turn as specified below. The JSONL compatibility parser accepts the older `session.usage_checkpoint.data.accountingSnapshot.tokenDetails` provides disjoint `input`, `output`, `cache_read`, and `cache_write` buckets, each containing `tokenCount`; `data.totalPremiumRequests` provides credits. These values and terminal `result.usage.premiumRequests` are cumulative across resumed sessions, not per-turn charges. Before resuming, the adapter reads the last usable checkpoint from the final 4 MiB of `<COPILOT_HOME>/session-state/<nativeSessionId>/events.jsonl` (default home: `~/.copilot`). It subtracts those saved counters from the final checkpoint, clamps negative differences to zero, and emits only the current turn's usage. This also works after adapter/server restarts without a new Cockpit persistence format. Session IDs must contain only letters, digits, underscores, or hyphens before constructing the transcript path. Unreadable, absent, malformed, or oversized-tail checkpoints produce a backend warning and suppress cumulative charges instead of billing the whole native session again. Older JSONL shapes may still report per-message `assistant.message.data.outputTokens`; those remain a fallback when checkpoint counters are unavailable. Copilot usage retains `costUsd:0` and `costSource:'none'`; token reporting does not imply a USD pricing estimate.
 
-**Process containment (`copilotProcess.ts`):** `spawnCopilotProcess(command, args, options)` is the shared chat/one-shot spawn boundary. It copies the selected environment, adds a fresh UUID under `AGENT_COCKPIT_COPILOT_SCOPE`, creates a dedicated POSIX process group, and hides Windows launches. The server/profile environment is never mutated. The scope polls PID/parent/group/start identities every 100 ms without inspecting environments. At stop, it waits for a pending ancestry poll, then runs `ps eww -U <current-uid> -o pid=,ppid=,pgid=,lstart=,command=` with `LC_ALL=C`, a 500 ms deadline, and an 8 MiB output bound. The untruncated current-user snapshot recovers exact marker matches even when their detached shell leader exited before any poll. Command/environment text is discarded after matching and never logged or persisted. Start identities are normalized for whitespace across both snapshot formats. A failed/empty environment snapshot falls back to numeric ancestry/group enumeration.
+**Process containment (`copilotProcess.ts`):** `spawnCopilotProcess(command, args, options)` is the shared chat/one-shot spawn boundary. It copies the selected environment, adds a fresh UUID under `AGENT_COCKPIT_COPILOT_SCOPE`, creates a dedicated POSIX process group, and hides Windows launches. The server/profile environment is never mutated. The scope polls PID/parent/group/start identities every 100 ms without inspecting environments (500 ms deadline, 8 MiB bound). At stop, it waits for a pending ancestry poll, then runs `ps eww -U <current-uid> -o pid=,ppid=,pgid=,lstart=,command=` with `LC_ALL=C`, a 500 ms deadline, and a 32 MiB output bound. The untruncated current-user snapshot recovers exact marker matches even when their detached shell leader exited before any poll. Command/environment text is discarded after matching and never logged or persisted. Start identities are normalized for whitespace across both snapshot formats. A failed/empty environment snapshot falls back to numeric ancestry/group enumeration.
 
 Stop signals matching owned identities and verified groups with TERM, waits 750 ms, repeats ownership discovery, then sends KILL. PID reuse invalidates the old identity; separate run tokens cannot adopt each other. If enumeration fails, the still-running owned spawn group remains the containment fallback. A descendant that removes the inherited marker, or whose environment the OS hides, still requires an observable ancestry/group link: this mechanism is not an OS security sandbox. Windows launches through `copilotWindowsProcess.ts`: a fixed hidden PowerShell script compiles a small kernel32 binding, creates an unnamed Job Object with `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` and no breakaway permissions, and assigns itself before starting the selected executable. The sole job handle is non-inheritable and lives until wrapper exit. Normal exit, startup failure, and forced termination therefore reap normal descendants even after their native/npm/shell parents exit; no orphan PID lookup is needed. Job setup failure launches no Copilot work. Executable/native-quoted argv travel as UTF-8 JSON through stdin rather than shell source, argv interpolation, temporary prompt files, or bounded environment values; cwd/env and raw stdout/stderr are inherited through `CreateProcessW` with `STARTF_USESTDHANDLES`, and the target exit code is propagated. PowerShell uses text input/output format with progress disabled so wrapper startup cannot add CLIXML headers to the protocol pipes. Windows retains `taskkill /pid <wrapper-pid> /t /f` with a 2-second deadline and direct KILL fallback. Cleanup then awaits the wrapper close event for up to 2 seconds before releasing admission or destroying pipes. A missing close rejects cleanup rather than permitting replacement work; a closed wrapper has already closed its job. External process brokers (WMI/services) are outside this ownership boundary. See [ADR-0097](adr/0097-contain-windows-copilot-descendants-in-a-per-run-job.md). Pipe destruction bounds stream finalization. Stop is idempotent and awaited before one-shot completion/rejection and stream cleanup; abort, iterator closure, one-shot timeout/signal, reset, and reusable shutdown all use it. Interrupted work is never replayed. Native Windows/Linux certification remains separate from macOS native evidence and command-path unit tests. See [ADR-0096](adr/0096-track-copilot-orphan-ownership-and-drain-before-session-changes.md).
 
@@ -2551,6 +2635,7 @@ On Windows the command uses `npm.cmd` and the inherited `WebBuildService` `.cmd`
 - GitHub Copilot profiles resolve through `resolveCopilotCliRuntime(profile)` so `command` and merged `env` are honored. Copilot has both an npm package (`@github/copilot`) and a self-updater: npm-global installs update with `npm i -g @github/copilot@latest`, while other installs are marked `self-update` with the `copilot update` command.
 - Grok Build profiles resolve through `resolveGrokCliRuntime(profile)` so `command` and merged `env` are honored, but the update target replaces any profile `GROK_HOME` (from `configDir` or env) with the host `GROK_HOME`, or removes it, because the npm/native updater installs the shared executable rather than account credentials. On macOS/Linux, the resolver checks host `GROK_HOME/bin/grok` and `~/.grok/bin/grok` after PATH/common user-local bins. On Windows it prefers a native `grok.exe` under host `GROK_HOME\bin` or `%USERPROFILE%\.grok\bin`, then `node.exe <prefix>\node_modules\@xai-official\grok\bin\grok`, before `.exe`/`.cmd` fallbacks.
 - Kiro uses the server-configured `kiro-cli` runtime because Kiro profiles do not expose profile-local command/config/env overrides.
+- Google Antigravity profiles resolve through `resolveAntigravityUpdateRuntime(profile)` (`src/services/antigravityUpdates.ts`), stripping profile secret env keys and forbidden auth-home overrides (`configDir`, `HOME`, `XDG_CONFIG_HOME`, `APPDATA`, `LOCALAPPDATA`) and discovering standalone `~/.local/bin/agy`. Passive checks verify standalone 64-bit Mach-O integrity before running `agy --version` (`AGY_CLI_DISABLE_AUTO_UPDATE=true`), query `darwin_arm64.json`, enable Codex-style in-place `[pin.path, 'update']` (`updateAvailable: isNewerAntigravityVersion(latestVersion, currentVersion)`, `updateSupported: true`, `blocksAutoUpdate: false`, `updateCaution: null`) on user-writable standalone binaries while marking Homebrew `/Caskroom/`/`/Cellar/` or non-writable installs `installMethod: 'unknown'` (`updateSupported: false`), strip `AGY_CLI_DISABLE_AUTO_UPDATE` only on the explicit `update` invocation, gate execution on `AntigravityAdapter.hasActiveWork()` (chat, processors, catalog, login checks, shutdown), drain runtimes via `BackendRegistry.shutdownAll()` on both failure and success without retry, and verify post-update standalone Mach-O integrity and updated semver (`>= expectedLatestVersion`).
 
 **Status checks:**
 - Runs the harness version command (`codex --version`, `claude --version`, `opencode --version`, `copilot --version`, `grok --version`, `kiro-cli version`) and extracts the first semver-looking value.

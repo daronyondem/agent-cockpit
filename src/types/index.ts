@@ -3,6 +3,7 @@ export type * from './usage';
 export type * from './cliProfiles';
 export type * from './cliAuth';
 export type * from './cortex';
+export type * from './antigravity';
 export type * from './tools';
 export type * from './attachments';
 export type * from './goals';

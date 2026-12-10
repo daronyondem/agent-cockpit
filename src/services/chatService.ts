@@ -4,6 +4,7 @@ import path from 'path';
 import crypto from 'crypto';
 import type { BackendRegistry } from './backends/registry';
 import { SettingsService } from './settingsService';
+import { ANTIGRAVITY_UNAVAILABLE_REASON, isCliProfileAutomaticDefaultEligible, isCliProfileRuntimeImplemented } from '../contracts/cliProfiles';
 import {
   backendForCliProfile,
   cliProfileIdForBackend,
@@ -415,9 +416,16 @@ export class ChatService {
     if (!resolved.error && resolved.runtime) {
       return resolved.runtime;
     }
+    const storedProfile = settings.cliProfiles?.find(profile => profile.id === cliProfileId);
+    if (storedProfile?.harness === 'antigravity' || fallbackBackend === 'antigravity') {
+      throw new Error(`${resolved.error || 'Antigravity profile is unavailable'}. Choose an explicit replacement profile before resetting this conversation.`);
+    }
+    if (!isCliProfileRuntimeImplemented(storedProfile || { harness: fallbackBackend || undefined })) {
+      throw new Error(ANTIGRAVITY_UNAVAILABLE_REASON);
+    }
 
     const enabledProfiles = Array.isArray(settings.cliProfiles)
-      ? settings.cliProfiles.filter((profile) => profile && !profile.disabled)
+      ? settings.cliProfiles.filter((profile) => profile && !profile.disabled && isCliProfileAutomaticDefaultEligible(profile))
       : [];
     if (enabledProfiles.length === 0) {
       throw new Error('CLI profile is required to reset this conversation because no enabled CLI profiles are configured. Configure a CLI profile in Global Settings before resetting this conversation.');

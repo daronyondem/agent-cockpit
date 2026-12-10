@@ -1,6 +1,6 @@
 import { useState, type Dispatch, type RefObject, type SetStateAction } from 'react';
 import type { AgentCockpitAPI } from './api';
-import type { AttachmentMeta, Conversation } from './types';
+import type { AttachmentMeta, Conversation, QueuedMessage } from './types';
 
 type UseQueueEditorOptions = {
   activeConversation: Conversation | null;
@@ -14,6 +14,12 @@ export function useQueueEditor(options: UseQueueEditorOptions) {
   const [queueEditorContent, setQueueEditorContent] = useState('');
   const [queueEditorAttachments, setQueueEditorAttachments] = useState<AttachmentMeta[]>([]);
 
+  function applySavedQueue(conversationId: string, saved: QueuedMessage[]) {
+    options.setActiveConversation((current) => (
+      current && current.id === conversationId ? { ...current, messageQueue: saved } : current
+    ));
+  }
+
   async function removeQueuedMessage(index: number) {
     const conversation = options.activeConversation;
     if (!conversation) {
@@ -23,7 +29,7 @@ export function useQueueEditor(options: UseQueueEditorOptions) {
       const queue = [...(conversation.messageQueue || [])];
       queue.splice(index, 1);
       const saved = await options.clientRef.current.saveQueue(conversation.id, queue);
-      options.setActiveConversation({ ...conversation, messageQueue: saved });
+      applySavedQueue(conversation.id, saved);
     } catch (error) {
       options.onError(error);
     }
@@ -42,7 +48,7 @@ export function useQueueEditor(options: UseQueueEditorOptions) {
     [queue[index], queue[target]] = [queue[target], queue[index]];
     try {
       const saved = await options.clientRef.current.saveQueue(conversation.id, queue);
-      options.setActiveConversation({ ...conversation, messageQueue: saved });
+      applySavedQueue(conversation.id, saved);
     } catch (error) {
       options.onError(error);
     }
@@ -76,7 +82,7 @@ export function useQueueEditor(options: UseQueueEditorOptions) {
         attachments: queueEditorAttachments.length ? queueEditorAttachments : undefined,
       };
       const saved = await options.clientRef.current.saveQueue(conversation.id, queue);
-      options.setActiveConversation({ ...conversation, messageQueue: saved });
+      applySavedQueue(conversation.id, saved);
       closeQueueEditor();
     } catch (error) {
       options.onError(error);
@@ -96,7 +102,7 @@ export function useQueueEditor(options: UseQueueEditorOptions) {
     }
     try {
       await options.clientRef.current.clearQueue(conversation.id);
-      options.setActiveConversation({ ...conversation, messageQueue: [] });
+      applySavedQueue(conversation.id, []);
     } catch (error) {
       options.onError(error);
     }

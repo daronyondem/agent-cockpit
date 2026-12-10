@@ -541,6 +541,7 @@ export class RoutinesService {
         if (item.manifest.state !== 'enabled') continue;
         if (item.manifest.trigger.type !== 'schedule') continue;
         if (!this.isScheduleDue(item.manifest, item.lastRun)) continue;
+        if (this.isRunning(ref, item.manifest.id)) continue;
         started += 1;
         void this.runRoutine(ref, item.manifest.id, { source: 'scheduled' }).catch((err: unknown) => {
           log.warn('Scheduled routine run failed', { workspaceRef: ref, routineId: item.manifest.id, error: err });

@@ -4,6 +4,7 @@ import path from 'path';
 import type { ChatService } from '../services/chatService';
 import type { BackendRegistry } from '../services/backends/registry';
 import type { BaseBackendAdapter } from '../services/backends/base';
+import { AntigravityAdapter } from '../services/backends/antigravity';
 import { CopilotAdapter } from '../services/backends/copilot';
 import type { UpdateService } from '../services/updateService';
 import type { CliUpdateService } from '../services/cliUpdateService';
@@ -394,6 +395,14 @@ export async function processStream(
       if (isClosed()) break;
       entry.lastEventAt = new Date().toISOString();
       if (entry.abortRequested && !terminalErrorSeen) {
+        if (entry.backend === 'antigravity' && event.type === 'error' && event.source === 'transport') {
+          await finalizeTerminalError(event.error, 'transport');
+          break;
+        }
+        if (entry.runtimeAbortDrain) {
+          try { await entry.runtimeAbortDrain; }
+          catch { await finalizeTerminalError('Antigravity cleanup failed; new work remains blocked.', 'transport'); break; }
+        }
         if (entry.finalizeAbort) {
           await entry.finalizeAbort();
         } else {
@@ -673,6 +682,10 @@ export function createChatRouter({ chatService, backendRegistry, updateService, 
   const streamJobs = streamSupervisor.registry;
   const memoryWatcher = new MemoryWatcher();
   const cliProfileAuth = new CliProfileAuthService(chatService.baseDir, {
+    antigravityAdmission: () => {
+      const adapter = backendRegistry.get('antigravity');
+      return adapter instanceof AntigravityAdapter ? adapter.admission : undefined;
+    },
     onCopilotAuthChanged: async () => {
       const adapter = backendRegistry.get('copilot');
       if (adapter instanceof CopilotAdapter) await adapter.refreshAccountState();
@@ -691,7 +704,9 @@ export function createChatRouter({ chatService, backendRegistry, updateService, 
   }
 
   function hasAnyInFlightTurn(): boolean {
-    return streamSupervisor.hasAnyInFlightTurn();
+    if (streamSupervisor.hasAnyInFlightTurn() || cliProfileAuth.hasActiveAntigravityChecks) return true;
+    const antigravity = backendRegistry.get('antigravity');
+    return antigravity instanceof AntigravityAdapter && antigravity.hasActiveWork();
   }
 
   function hasInFlightTurnForWorkspace(hash: string): boolean {
@@ -734,6 +749,18 @@ export function createChatRouter({ chatService, backendRegistry, updateService, 
     if (!entry) return false;
 
     const message = 'Aborted by user';
+    if (entry.backend === 'antigravity') {
+      if (!entry.runtimeAbortDrain) {
+        // Publish one transaction before callbacks/awaits; duplicate Stop shares it.
+        entry.runtimeAbortDrain = Promise.resolve().then(async () => {
+          await streamSupervisor.requestRuntimeAbort(entry, message);
+          entry.abort();
+          await backendRegistry.get(entry.backend)?.onSessionReset(convId);
+        });
+        void entry.runtimeAbortDrain.catch(() => {});
+      }
+      await entry.runtimeAbortDrain;
+    }
     const terminalAlreadyFinalizing = !!entry.terminalFinalizing;
     if (terminalAlreadyFinalizing && entry.done) {
       try {
@@ -1180,6 +1207,8 @@ export function createChatRouter({ chatService, backendRegistry, updateService, 
     if (enqueued === 0) {
       await chatService.completeWorkspaceArchiveFinalLearningPass(workspaceId);
     }
+    memoryMcp.revokeWorkspaceSessions(workspaceId);
+    kbSearchMcp.revokeWorkspaceSessions(workspaceId);
   }
 
   function fingerprintMemoryFiles(snapshot: { files: Array<{ filename: string; content: string }> }): Map<string, string> {
@@ -1564,6 +1593,8 @@ export function createChatRouter({ chatService, backendRegistry, updateService, 
     sessionFinalizers.stop();
     memoryWatcher.unwatchAll();
     memoryFingerprints.clear();
+    memoryMcp.revokeAllSessions();
+    kbSearchMcp.revokeAllSessions();
     try {
       await cliProfileAuth.shutdown();
     } catch (err: unknown) {
@@ -1578,5 +1609,5 @@ export function createChatRouter({ chatService, backendRegistry, updateService, 
     wsFns = fns;
   }
 
-  return { router, shutdown, activeStreams, streamJobs, setWsFunctions, abortActiveStream, reconcileInterruptedJobs, memoryMcp, kbDreamScheduler, workspaceContextService, workspaceContextScheduler, routinesService, routinesScheduler, sessionFinalizers };
+  return { router, shutdown, activeStreams, streamJobs, setWsFunctions, abortActiveStream, reconcileInterruptedJobs, memoryMcp, kbSearchMcp, kbDreamScheduler, workspaceContextService, workspaceContextScheduler, routinesService, routinesScheduler, sessionFinalizers };
 }

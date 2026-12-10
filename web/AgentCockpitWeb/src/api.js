@@ -421,6 +421,7 @@
     state._metadataRevision++;
     state._profileMetadataCache.clear();
     state._profileMetadataPromise.clear();
+    window.dispatchEvent(new CustomEvent('agent-cockpit-profile-metadata-invalidated'));
   }
 
   function invalidateCompletedCopilotAuth(data){
@@ -430,28 +431,29 @@
     return data;
   }
 
-  function getCliProfileMetadata(profileId){
+  function getCliProfileMetadata(profileId, model){
     if (!profileId) return Promise.reject(new Error('profileId is required'));
-    const cached = state._profileMetadataCache.get(profileId);
+    const key = JSON.stringify([profileId, model || null]);
+    const cached = state._profileMetadataCache.get(key);
     if (cached && cached.expires > Date.now()) return Promise.resolve(cached.backend);
-    if (state._profileMetadataPromise.has(profileId)) {
-      return state._profileMetadataPromise.get(profileId);
+    if (state._profileMetadataPromise.has(key)) {
+      return state._profileMetadataPromise.get(key);
     }
     const revision = state._metadataRevision;
-    const promise = chatFetch('cli-profiles/' + encodeURIComponent(profileId) + '/metadata')
+    const promise = chatFetch(chatQueryPath('cli-profiles/' + encodeURIComponent(profileId) + '/metadata', { model }))
       .then(r => r.json())
       .then(data => {
         const backend = data && data.backend ? data.backend : null;
-        if (revision !== state._metadataRevision || state._profileMetadataPromise.get(profileId) !== promise) return null;
-        state._profileMetadataCache.set(profileId, { backend, expires: Date.now() + 60_000 });
-        state._profileMetadataPromise.delete(profileId);
+        if (revision !== state._metadataRevision || state._profileMetadataPromise.get(key) !== promise) return null;
+        state._profileMetadataCache.set(key, { backend, expires: Date.now() + 60_000 });
+        state._profileMetadataPromise.delete(key);
         return backend;
       })
       .catch(err => {
-        if (revision === state._metadataRevision && state._profileMetadataPromise.get(profileId) === promise) state._profileMetadataPromise.delete(profileId);
+        if (revision === state._metadataRevision && state._profileMetadataPromise.get(key) === promise) state._profileMetadataPromise.delete(key);
         throw err;
       });
-    state._profileMetadataPromise.set(profileId, promise);
+    state._profileMetadataPromise.set(key, promise);
     return promise;
   }
 
@@ -1227,14 +1229,16 @@
       'conversations/' + encodeURIComponent(convId) + '/upload/' + encodeURIComponent(filename),
       { method: 'DELETE' },
     ).then(r => r.json()),
-    /* One-shot OCR for an image attachment. Server reuses the conv's
-       backend/model/effort and returns `{ markdown }`. The composer's
+    /* One-shot OCR for an image attachment. Explicit invocation selections
+       override saved values without changing them. Returns `{ markdown }`. The composer's
        per-attachment OCR button calls through StreamStore.ocrAttachment,
        which caches the result so re-clicks don't re-spawn the CLI. */
     ocrAttachment: async (convId, path, options = {}) => {
       const body = { path };
       if (options.cliProfileId) body.cliProfileId = options.cliProfileId;
       if (options.backend) body.backend = options.backend;
+      if (options.model) body.model = options.model;
+      if (options.effort) body.effort = options.effort;
       const res = await chatFetch(
         'conversations/' + encodeURIComponent(convId) + '/attachments/ocr',
         { method: 'POST', body },

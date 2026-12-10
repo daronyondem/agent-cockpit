@@ -309,6 +309,8 @@ export function createConversationRouter(opts: ConversationRoutesOptions): expre
       clearWsBuffer(convId);
       memoryWatcher.unwatch(convId);
       memoryFingerprints.delete(convId);
+      memoryMcp.revokeMemoryMcpSession(convId);
+      kbSearchMcp.revokeKbSearchSession(convId);
       const ok = await chatService.archiveConversation(convId);
       if (!ok) return res.status(404).json({ error: 'Conversation not found' });
       if (preConv) {

@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import type { AgentCockpitAPI } from './api';
-import { formatDate, lastTwoPathComponents, type FileReference } from './appModel';
+import { formatDate, lastTwoPathComponents, type CliProfileSummary, type FileReference } from './appModel';
 import { BackChevronIcon, CopyIcon, EyeIcon, LockIcon, MarkdownIcon, PinIcon, ShareIcon } from './mobileIcons';
 import { Modal } from './mobilePrimitives';
 import { AssistantIdentity, ContentBlockView, GoalEventView, MessageTextWithFiles } from './mobileChatScreen';
@@ -57,6 +57,7 @@ export function SessionsModal(props: {
 export function ReadOnlySessionScreen(props: {
   client: AgentCockpitAPI;
   backends: BackendMetadata[];
+  cliProfiles?: CliProfileSummary[];
   conversation: Conversation;
   session: SessionHistoryItem;
   messages: Message[];
@@ -95,6 +96,7 @@ export function ReadOnlySessionScreen(props: {
               conversation={props.conversation}
               client={props.client}
               backends={props.backends}
+              cliProfiles={props.cliProfiles}
               onOpenFile={props.onOpenFile}
               onShareFile={props.onShareFile}
             />
@@ -119,6 +121,7 @@ function ReadOnlySessionMessage(props: {
   conversation: Conversation;
   client: AgentCockpitAPI;
   backends: BackendMetadata[];
+  cliProfiles?: CliProfileSummary[];
   onOpenFile: (reference: FileReference) => void;
   onShareFile: (reference: FileReference) => void;
 }) {
@@ -156,6 +159,8 @@ function ReadOnlySessionMessage(props: {
             <AssistantIdentity
               backend={isAgentCockpitSystemMessage ? null : props.message.backend}
               backends={props.backends}
+              cliProfiles={props.cliProfiles}
+              cliProfileId={isAgentCockpitSystemMessage ? null : props.conversation.cliProfileId}
             />
           )}
           <span>· {formatTime(props.message.timestamp)}</span>
@@ -166,9 +171,6 @@ function ReadOnlySessionMessage(props: {
           </button>
           <button type="button" title="Copy as Markdown" aria-label={copied === 'md' ? 'Copied Markdown' : 'Copy as Markdown'} className={copied === 'md' ? 'copied' : ''} onClick={() => copy('md')}>
             <MarkdownIcon />
-          </button>
-          <button type="button" title={isPinned ? 'Pinned' : 'Pin'} aria-label={isPinned ? 'Pinned' : 'Pin'} className={isPinned ? 'pinned' : ''}>
-            <PinIcon filled={isPinned} />
           </button>
         </div>
       </div>

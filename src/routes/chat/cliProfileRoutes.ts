@@ -12,6 +12,8 @@ import type { GrokBillingResponse } from '../../contracts/grokBilling';
 import { validateCortexConnectionCreate, validateCortexRedirect, validateCortexSetup } from '../../contracts/cortexAuth';
 import type { CopilotQuotaResponse } from '../../contracts/copilotUsage';
 import { CopilotAdapter } from '../../services/backends/copilot';
+import { validateProfileMetadataModel } from '../../contracts/profileMetadata';
+import { isContractValidationError } from '../../contracts/validation';
 
 export interface CliProfileRoutesOptions {
   chatService: ChatService;
@@ -73,20 +75,25 @@ export function createCliProfileRouter(opts: CliProfileRoutesOptions): express.R
   });
 
   router.get('/cli-profiles/:profileId/metadata', async (req: Request, res: Response) => {
+    let antigravity = false;
+    res.set('Cache-Control', 'no-store');
     try {
+      const model = validateProfileMetadataModel(req.query.model);
       const profileId = param(req, 'profileId');
       const runtime = await chatService.resolveCliProfileRuntime(profileId);
+      antigravity = runtime.backendId === 'antigravity';
       const adapter = backendRegistry.get(runtime.backendId);
       if (!adapter) {
         return res.status(500).json({ error: `CLI profile backend not registered: ${runtime.backendId}` });
       }
-      const backend = await adapter.getMetadata({ cliProfile: runtime.profile });
+      const backend = await adapter.getMetadata({ cliProfile: runtime.profile, ...(model !== undefined ? { model } : {}) });
       res.json({
         profileId: runtime.cliProfileId || profileId,
         backend,
       });
     } catch (err: unknown) {
-      if (isCliProfileResolutionError(err)) return sendError(res, 400, err);
+      if (isContractValidationError(err) || isCliProfileResolutionError(err)) return sendError(res, 400, err);
+      if (antigravity) return res.status(503).json({ error: 'Antigravity native configuration discovery failed. Authentication is not established by discovery.' });
       sendError(res, 500, err);
     }
   });
@@ -137,7 +144,7 @@ export function createCliProfileRouter(opts: CliProfileRoutesOptions): express.R
         : settings;
       const profile = savedSettings.cliProfiles?.find(candidate => candidate.id === prepared.profile.id) || prepared.profile;
       const result = await cliProfileAuth.checkProfile(profile);
-      try {
+      if (profile.harness !== 'antigravity') try {
         const runtime = await chatService.resolveCliProfileRuntime(profile.id);
         const adapter = backendRegistry.get(runtime.backendId);
         if (adapter) {

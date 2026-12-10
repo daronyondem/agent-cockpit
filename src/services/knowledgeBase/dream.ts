@@ -1380,6 +1380,9 @@ export class KbDreamService {
         this._writeParseFailureLog(hash, phase, [first]);
         throw new Error('Dreaming CLI output failed validation; automatic retry is disabled for this harness.');
       }
+      if (['cold-start', 'synthesis', 'new-topics'].includes(phase) && !hasParsedItems(parsedFirst)) {
+        throw new Error('Dreaming CLI returned no synthesis operations; the batch remains pending and automatic retry is disabled.');
+      }
       return parsedFirst;
     }
     if (!hasParseFailure(parsedFirst.warnings)) return parsedFirst;

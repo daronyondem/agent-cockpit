@@ -218,6 +218,20 @@ describe('mobile app model helpers', () => {
     });
   });
 
+  test.each([undefined, null])('clears saved Antigravity effort when applying runtime default (%s)', effort => {
+    const conversation = { backend: 'antigravity', cliProfileId: 'agy-profile', model: 'gemini-3.8-flash', effort: 'high' };
+    const next = model.applyConversationRuntimeSelection(conversation, { backend: 'antigravity', effort });
+    expect(next).not.toHaveProperty('effort');
+    expect(next).toMatchObject({ backend: 'antigravity', cliProfileId: 'agy-profile', model: 'gemini-3.8-flash' });
+    expect(conversation.effort).toBe('high');
+    expect(model.applyConversationRuntimeSelection(conversation, { effort: 'low' }).effort).toBe('low');
+    expect(model.applyConversationRuntimeSelection({ backend: 'antigravity' }, { effort })).not.toHaveProperty('effort');
+  });
+
+  test.each(['codex', 'claude-code', 'cortex', 'copilot'])('preserves omitted effort projection for %s', backend => {
+    expect(model.applyConversationRuntimeSelection({ backend, effort: 'high' }, { backend }).effort).toBe('high');
+  });
+
   test('resolves queued sends from the live active conversation ref', () => {
     const liveConversation = {
       id: 'conv-1',
@@ -278,16 +292,17 @@ describe('mobile app model helpers', () => {
     });
   });
 
-  test('chooses mobile reset profile repair using selected, backend match, sole profile, then none', () => {
+  test('requires an explicit mobile reset replacement even for a backend match or sole profile', () => {
     const codex = { id: 'codex-profile', name: 'Codex', harness: 'codex' };
     const claude = { id: 'claude-profile', name: 'Claude', harness: 'claude-code' };
     const interactive = { id: 'interactive-profile', name: 'Claude Interactive', harness: 'claude-code', protocol: 'interactive' };
     const staleConversation = { cliProfileId: 'missing-profile', backend: 'codex' };
 
     expect(model.chooseResetProfileRepair([codex, claude], staleConversation, 'claude-profile')).toBe(claude);
-    expect(model.chooseResetProfileRepair([codex, claude], staleConversation, undefined)).toBe(codex);
-    expect(model.chooseResetProfileRepair([interactive], { ...staleConversation, backend: 'claude-code-interactive' }, undefined)).toBe(interactive);
-    expect(model.chooseResetProfileRepair([claude], staleConversation, undefined)).toBe(claude);
+    expect(model.chooseResetProfileRepair([codex, claude], staleConversation, undefined)).toBeNull();
+    expect(model.chooseResetProfileRepair([interactive], { ...staleConversation, backend: 'claude-code-interactive' }, undefined)).toBeNull();
+    expect(model.chooseResetProfileRepair([claude], staleConversation, undefined)).toBeNull();
+    expect(model.chooseResetProfileRepair([claude], staleConversation, claude.id)).toBe(claude);
     expect(model.chooseResetProfileRepair([codex, claude], { ...staleConversation, backend: 'opencode' }, undefined)).toBeNull();
     expect(model.chooseResetProfileRepair([codex], { cliProfileId: 'codex-profile', backend: 'codex' }, undefined)).toBeNull();
   });

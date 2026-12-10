@@ -1,6 +1,6 @@
 import { totalsFor, aggregatePerModel } from './usageStats.js';
 import { isUsageCostUnavailable, usageTokenTotal } from '../../../../src/contracts/usagePresentation';
-import { backendIdForProfile, backendForProfile, modelsForProfile, modelDisplayLabel, defaultModelId, effortLevelsForProfile, defaultEffortFor } from '../profileCatalog.js';
+import { backendIdForProfile, backendForProfile, modelsForProfile, modelDisplayLabel, effortLevelsForProfile, defaultEffortFor } from '../profileCatalog.js';
 import { processorProfileForSetting as profileForSetting } from './processorProfiles';
 import React from 'react';
 import { AgentApi } from '../api.js';
@@ -11,7 +11,9 @@ import { useToasts } from '../toast.jsx';
 import { CliUpdateStore } from '../cliUpdateStore.js';
 import { cliConfigDirField } from './cliProfileConfigDir.js';
 import { useProfileBackends } from '../useProfileBackends.js';
-import { hasRequiredCliProfileConfig } from '../../../../src/contracts/cliProfiles';
+import { useCliProfileActionState } from './useCliProfileActionState.js';
+import { AntigravitySettings, useSettingsModelCatalog, settingsModelId, settingsEffortValue, effortAfterModelChange, SettingsModelFallback, SettingsEffortControl } from './antigravitySettings.jsx';
+import { ANTIGRAVITY_UNAVAILABLE_REASON, hasRequiredCliProfileConfig, isCliProfileAutomaticDefaultEligible, isCliProfileRuntimeImplemented } from '../../../../src/contracts/cliProfiles';
 const CortexSetup = React.lazy(() => import('../cortexSetup.jsx').then(mod => ({ default: mod.CortexSetup })));
 const LazyProcessorProfileSelect = React.lazy(() => import('./memoryProcessorSelect.jsx').then(mod => ({ default: mod.ProcessorProfileSelect })));
 function ProcessorProfileSelect(props){
@@ -54,6 +56,7 @@ const CLI_HARNESS_OPTIONS = [
   { id: 'grok-build', label: 'Grok Build' },
   { id: 'cortex-code', label: 'Cortex Code (CoCo)' },
   { id: 'copilot', label: 'GitHub Copilot' },
+  { id: 'antigravity', label: 'Google Antigravity' },
 ];
 
 function protocolLabel(profile){
@@ -62,6 +65,7 @@ function protocolLabel(profile){
 }
 
 function cliHarnessLabel(harness){
+  if (harness === 'antigravity') return 'Google Antigravity';
   const opt = CLI_HARNESS_OPTIONS.find(o => o.id === harness);
   return opt ? opt.label : (harness || 'CLI');
 }
@@ -72,6 +76,7 @@ function isServerConfiguredProfile(profile){
 
 function normalizeUiProfile(profile){
   const next = { ...profile };
+  if (!isCliProfileRuntimeImplemented(next)) return next;
   if (next.harness === 'claude-code') {
     next.protocol = next.protocol === 'interactive' ? 'interactive' : 'standard';
     next.claudeCode = normalizeClaudeCodeConfig(next.claudeCode);
@@ -101,6 +106,11 @@ function normalizeUiProfile(profile){
   }
   if (next.harness !== 'cortex-code') delete next.cortexCode;
   if (next.harness === 'copilot') {
+    next.authMode = 'server-configured';
+    delete next.configDir;
+    delete next.env;
+  }
+  if (next.harness === 'antigravity') {
     next.authMode = 'server-configured';
     delete next.configDir;
     delete next.env;
@@ -190,7 +200,7 @@ function bedrockEnvWarning(profile){
 }
 
 function cliDefaultCommand(harness){
-  return harness === 'codex' ? 'codex' : harness === 'kiro' ? 'kiro-cli' : harness === 'opencode' ? 'opencode' : harness === 'grok-build' ? 'grok' : harness === 'cortex-code' ? 'cortex' : harness === 'copilot' ? 'copilot' : 'claude';
+  return harness === 'codex' ? 'codex' : harness === 'kiro' ? 'kiro-cli' : harness === 'opencode' ? 'opencode' : harness === 'grok-build' ? 'grok' : harness === 'cortex-code' ? 'cortex' : harness === 'copilot' ? 'copilot' : harness === 'antigravity' ? 'agy' : 'claude';
 }
 
 function defaultCliProfileName(harness){
@@ -266,6 +276,7 @@ function persistThemeToLocalStorage(theme){
 /* Backend → models[] / model → effort[] lookups. Returns [] when missing so
    the calling components can branch on `length`. */
 function modelsForBackend(backends, backendId){
+  if (backendId === 'antigravity') return [];
   const b = (backends || []).find(b => b.id === backendId);
   return (b && Array.isArray(b.models)) ? b.models : [];
 }
@@ -303,12 +314,6 @@ function providerOptionsFromModels(models){
     if (provider && !seen.has(provider)) seen.set(provider, { id: provider, label: provider });
   }
   return Array.from(seen.values());
-}
-
-function activeCliProfiles(settings){
-  return Array.isArray(settings && settings.cliProfiles)
-    ? settings.cliProfiles.filter(p => p && !p.disabled)
-    : [];
 }
 
 function memoryProcessorStatusLabel(status){
@@ -447,7 +452,7 @@ export function SettingsScreen({ onClose, initialTab, onOpenWorkspaceSettings })
     setSaving(true);
     try {
       const res = await AgentApi.settings.save(settings);
-      setSettings(res || settings);
+      setSettings(current => current === settings ? (res || settings) : current);
       const savedTheme = (res && res.theme) || settings.theme;
       if (savedTheme) persistThemeToLocalStorage(savedTheme);
       toast.success('Settings saved');
@@ -525,33 +530,34 @@ export function SettingsScreen({ onClose, initialTab, onOpenWorkspaceSettings })
 /* ──────────────────── General tab ──────────────────── */
 
 function GeneralTab({ settings, backends, profileBackends, loadProfileBackend, onPatch }){
-  const profiles = activeCliProfiles(settings);
+  const profiles = (Array.isArray(settings.cliProfiles) ? settings.cliProfiles : []).filter(p => p && (
+    (!p.disabled && isCliProfileAutomaticDefaultEligible(p)) || p.id === settings.defaultCliProfileId
+  ));
   const selectedProfile = profiles.find(p => p.id === settings.defaultCliProfileId)
     || null;
-  const selectedProfileId = selectedProfile ? selectedProfile.id : null;
   const backendId = (selectedProfile && backendIdForProfile(selectedProfile))
     || settings.defaultBackend
     || '';
-  React.useEffect(() => {
-    if (selectedProfileId && loadProfileBackend) loadProfileBackend(selectedProfileId);
-  }, [selectedProfileId, loadProfileBackend]);
-  const models = selectedProfile
+  const runtimeUnavailable = !isCliProfileRuntimeImplemented(selectedProfile || { harness: backendId })
+    || !!selectedProfile?.disabled || (!selectedProfile && backendId === 'antigravity');
+  const models = runtimeUnavailable ? [] : selectedProfile
     ? modelsForProfile(backends, profileBackends, selectedProfile)
     : modelsForBackend(backends, backendId);
-  const modelId = settings.defaultModel || defaultModelId(models) || '';
-  const efforts = selectedProfile
+  const modelId = settingsModelId(selectedProfile, settings.defaultModel, models);
+  useSettingsModelCatalog(selectedProfile, modelId, loadProfileBackend, !runtimeUnavailable);
+  const efforts = runtimeUnavailable ? [] : selectedProfile
     ? effortLevelsForProfile(backends, profileBackends, selectedProfile, modelId)
     : effortLevelsForModel(backends, backendId, modelId);
-  const effort = settings.defaultEffort || defaultEffortFor(efforts) || '';
+  const effort = settingsEffortValue(selectedProfile, settings.defaultEffort, efforts);
 
   /* Switching profile/backend resets model + effort to that backend's defaults
      so we never carry a model id into a backend that doesn't support it. */
   function onProfileChange(v){
     const profile = profiles.find(p => p.id === v);
-    if (!profile || !hasRequiredCliProfileConfig(profile)) return;
+    if (!profile || profile.disabled || !isCliProfileAutomaticDefaultEligible(profile) || !hasRequiredCliProfileConfig(profile)) return;
     const nextBackend = backendIdForProfile(profile);
     const m = modelsForProfile(backends, profileBackends, profile);
-    const newModel = defaultModelId(m);
+    const newModel = settingsModelId(profile, undefined, m);
     const e = effortLevelsForProfile(backends, profileBackends, profile, newModel);
     onPatch({
       defaultCliProfileId: profile.id,
@@ -562,10 +568,11 @@ function GeneralTab({ settings, backends, profileBackends, loadProfileBackend, o
     });
   }
   function onModelChange(v){
+    if (runtimeUnavailable || (selectedProfile?.harness === 'antigravity' && !models.some(model => model.id === v))) return;
     const e = selectedProfile
       ? effortLevelsForProfile(backends, profileBackends, selectedProfile, v)
       : effortLevelsForModel(backends, backendId, v);
-    onPatch({ defaultModel: v, defaultEffort: defaultEffortFor(e) });
+    onPatch({ defaultModel: v, defaultEffort: effortAfterModelChange(selectedProfile, settings.defaultEffort, e) });
   }
 
   return (
@@ -595,7 +602,7 @@ function GeneralTab({ settings, backends, profileBackends, loadProfileBackend, o
         <Field label="Default CLI profile">
           <select value={selectedProfile ? selectedProfile.id : ''} onChange={(e) => onProfileChange(e.target.value)}>
             {!selectedProfile ? <option value="">Select a profile</option> : null}
-            {profiles.map(p => <option key={p.id} value={p.id} disabled={!hasRequiredCliProfileConfig(p)}>{p.name}</option>)}
+            {profiles.map(p => <option key={p.id} value={p.id} disabled={p.disabled || !isCliProfileAutomaticDefaultEligible(p) || !hasRequiredCliProfileConfig(p)}>{p.name}{p.disabled || !isCliProfileRuntimeImplemented(p) ? ' (unavailable)' : p.harness === 'antigravity' ? ' (explicit selection only)' : ''}</option>)}
           </select>
         </Field>
       ) : (
@@ -605,21 +612,26 @@ function GeneralTab({ settings, backends, profileBackends, loadProfileBackend, o
           </select>
         </Field>
       )}
-      {models.length ? (
+      {runtimeUnavailable ? <div className="settings-warning">{selectedProfile?.disabled ? 'Saved default CLI profile is disabled.' : backendId === 'antigravity' ? 'Select Antigravity explicitly for chat. It is not eligible as an automatic default.' : ANTIGRAVITY_UNAVAILABLE_REASON}</div> : null}
+      {models.length || modelId || selectedProfile?.harness === 'antigravity' ? (
         <Field label="Default model">
-          <select value={modelId} onChange={(e) => onModelChange(e.target.value)}>
-            {modelId && !models.some(m => m.id === modelId) ? <option value={modelId} disabled>{modelId} (unavailable)</option> : null}
+          <select value={modelId} disabled={runtimeUnavailable} onChange={(e) => onModelChange(e.target.value)}>
+            <SettingsModelFallback profile={selectedProfile} model={modelId} models={models}/>
             {models.map(m => <option key={m.id} value={m.id}>{modelDisplayLabel(m)}</option>)}
           </select>
         </Field>
       ) : null}
-      {efforts.length ? (
+      {efforts.length || effort || selectedProfile?.harness === 'antigravity' ? (
         <Field label="Default effort">
-          <Seg
+          {!runtimeUnavailable && selectedProfile?.harness === 'antigravity' ? <SettingsEffortControl
+            profile={selectedProfile} modelAvailable={models.some(model => model.id === modelId)} value={effort} levels={efforts}
+            onChange={v => onPatch({ defaultEffort: v })} Seg={Seg}/> : runtimeUnavailable || !efforts.includes(effort) ? <select value={effort} disabled>
+            <option value={effort} disabled>{effort} (saved)</option>
+          </select> : <Seg
             value={effort}
             onChange={(v) => onPatch({ defaultEffort: v })}
             options={efforts.map(lv => ({ id: lv, label: lv }))}
-          />
+          />}
         </Field>
       ) : null}
       {backendId === 'codex' ? (
@@ -782,8 +794,7 @@ function CliProfilesTab({ settings, backends, onPatch, onSave, saving, onValidat
   const [expandedProfileId, setExpandedProfileId] = React.useState(() => (profiles[0] && profiles[0].id) || null);
   const [envTextById, setEnvTextById] = React.useState({});
   const [envErrorsById, setEnvErrorsById] = React.useState({});
-  const [authStateById, setAuthStateById] = React.useState({});
-  const [authBusyById, setAuthBusyById] = React.useState({});
+  const authActions = useCliProfileActionState(profiles, normalizeUiProfile);
   const [opencodeCatalogById, setOpenCodeCatalogById] = React.useState({});
   const mountedRef = React.useRef(true);
   const hasEnvErrors = Object.values(envErrorsById).some(Boolean);
@@ -846,6 +857,7 @@ function CliProfilesTab({ settings, backends, onPatch, onSave, saving, onValidat
   }, [expandedProfileIdKey, expandedProfileHarness, expandedProfileCommand]);
 
   function patchProfile(id, updater){
+    authActions.invalidate(id);
     onPatch(prev => {
       const list = Array.isArray(prev.cliProfiles) ? prev.cliProfiles : [];
       let changedProfile = null;
@@ -888,6 +900,7 @@ function CliProfilesTab({ settings, backends, onPatch, onSave, saving, onValidat
   }
 
   function deleteProfile(id){
+    authActions.invalidate(id);
     onPatch(prev => {
       const profiles = Array.isArray(prev.cliProfiles) ? prev.cliProfiles : [];
       const deletedProfile = profiles.find(profile => profile.id === id);
@@ -915,8 +928,9 @@ function CliProfilesTab({ settings, backends, onPatch, onSave, saving, onValidat
   }
 
   function onHarnessChange(profile, harness){
+    if (!isCliProfileRuntimeImplemented({ harness })) return;
     setEnvErrorsById(prev => ({ ...prev, [profile.id]: '' }));
-    if (harness === 'kiro' || harness === 'opencode' || harness === 'copilot') {
+    if (harness === 'kiro' || harness === 'opencode' || harness === 'copilot' || harness === 'antigravity') {
       setEnvTextById(prev => ({ ...prev, [profile.id]: '' }));
     }
     patchProfile(profile.id, current => {
@@ -924,7 +938,7 @@ function CliProfilesTab({ settings, backends, onPatch, onSave, saving, onValidat
         harness,
         name: usesGeneratedCliProfileName(current) ? defaultCliProfileName(harness) : current.name,
         protocol: harness === 'claude-code' ? (current.protocol || 'standard') : undefined,
-        authMode: harness === 'cortex-code' ? 'account' : (harness === 'kiro' || harness === 'opencode' || harness === 'copilot') ? 'server-configured' : current.authMode,
+        authMode: harness === 'cortex-code' ? 'account' : (harness === 'kiro' || harness === 'opencode' || harness === 'copilot' || harness === 'antigravity') ? 'server-configured' : current.authMode,
         opencode: harness === 'opencode' ? (current.opencode || {}) : undefined,
       };
       if (harness === 'kiro' || harness === 'opencode' || harness === 'copilot') {
@@ -933,6 +947,7 @@ function CliProfilesTab({ settings, backends, onPatch, onSave, saving, onValidat
         next.env = undefined;
       }
       if (harness === 'cortex-code') { next.configDir = undefined; next.env = undefined; }
+      if (harness === 'antigravity') { next.command = undefined; next.configDir = undefined; next.env = undefined; }
       return next;
     });
   }
@@ -1000,6 +1015,7 @@ function CliProfilesTab({ settings, backends, onPatch, onSave, saving, onValidat
   }
 
   function onSetupModeChange(profile, authMode){
+    if (profile.harness === 'antigravity') return;
     if (authMode === 'server-configured') {
       setEnvTextById(prev => ({ ...prev, [profile.id]: '' }));
       setEnvErrorsById(prev => ({ ...prev, [profile.id]: '' }));
@@ -1010,6 +1026,7 @@ function CliProfilesTab({ settings, backends, onPatch, onSave, saving, onValidat
   }
 
   function onEnvChange(profile, text){
+    authActions.invalidate(profile.id);
     setEnvTextById(prev => ({ ...prev, [profile.id]: text }));
     const parsed = parseEnvJson(text);
     setEnvErrorsById(prev => ({ ...prev, [profile.id]: parsed.error || '' }));
@@ -1020,16 +1037,6 @@ function CliProfilesTab({ settings, backends, onPatch, onSave, saving, onValidat
 
   function mergeSettingsFromAuthResponse(response){
     if (response && response.settings) onPatch(response.settings);
-  }
-
-  function setProfileAuthState(profileId, patch){
-    if (!mountedRef.current) return;
-    setAuthStateById(prev => ({ ...prev, [profileId]: patch }));
-  }
-
-  function setProfileAuthBusy(profileId, busy){
-    if (!mountedRef.current) return;
-    setAuthBusyById(prev => ({ ...prev, [profileId]: busy }));
   }
 
   function openCodeDraftProfile(profile, includeProvider = true){
@@ -1072,67 +1079,76 @@ function CliProfilesTab({ settings, backends, onPatch, onSave, saving, onValidat
   }
 
   async function checkProfileAuth(profile){
-    if (hasEnvErrors || saving || authBusyById[profile.id]) return;
-    setProfileAuthBusy(profile.id, true);
-    setProfileAuthState(profile.id, { kind: 'check', status: 'running', message: 'Checking CLI status…' });
+    if (!isCliProfileRuntimeImplemented(profile) || hasEnvErrors || saving || authActions.busy(profile)) return;
+    const owner = authActions.begin(profile, { kind: 'check', status: 'running', message: 'Checking CLI status…' });
+    if (!owner) return;
     try {
+      if (profile.harness !== 'opencode' && await onSave(null) !== true) {
+        authActions.set(owner, { kind: 'check', message: 'Check not run: save Settings successfully first.' });
+        return;
+      }
+      if (!authActions.current(owner)) return;
       const response = profile.harness === 'opencode'
         ? await AgentApi.settings.testOpenCodeDraftProfile(openCodeDraftProfile(profile))
-        : await (async () => {
-            await onSave(null);
-            return AgentApi.settings.testCliProfile(profile.id);
-          })();
+        : await AgentApi.settings.testCliProfile(profile.id);
+      if (!authActions.current(owner)) return;
       mergeSettingsFromAuthResponse(response);
-      setProfileAuthState(profile.id, { kind: 'check', status: response.result.status, result: response.result });
+      authActions.set(owner, { kind: 'check', status: response.result.status, result: response.result });
     } catch (err) {
-      setProfileAuthState(profile.id, { kind: 'check', status: 'error', error: err.message || String(err) });
+      authActions.set(owner, { kind: 'check', status: 'error', error: err.message || String(err) });
     } finally {
-      setProfileAuthBusy(profile.id, false);
+      authActions.finish(owner);
     }
   }
 
   async function startProfileAuth(profile){
-    if (hasEnvErrors || saving || authBusyById[profile.id]) return;
-    setProfileAuthBusy(profile.id, true);
-    setProfileAuthState(profile.id, { kind: 'job', status: 'running', message: 'Starting authentication…' });
+    if (profile.harness === 'antigravity' || !isCliProfileRuntimeImplemented(profile) || hasEnvErrors || saving || authActions.busy(profile)) return;
+    const owner = authActions.begin(profile, { kind: 'job', status: 'running', message: 'Starting authentication…' });
+    if (!owner) return;
     try {
-      await onSave(null);
+      if (await onSave(null) !== true) {
+        authActions.set(owner, { kind: 'job', message: 'Authentication not started: save Settings successfully first.' });
+        return;
+      }
+      if (!authActions.current(owner)) return;
       const response = await AgentApi.settings.startCliProfileAuth(profile.id);
+      if (!authActions.current(owner)) return;
       mergeSettingsFromAuthResponse(response);
-      setProfileAuthState(profile.id, { kind: 'job', status: response.job.status, job: response.job });
-      pollProfileAuthJob(profile.id, response.job.id);
+      authActions.set(owner, { kind: 'job', status: response.job.status, job: response.job });
+      pollProfileAuthJob(owner, response.job.id);
     } catch (err) {
-      setProfileAuthState(profile.id, { kind: 'job', status: 'error', error: err.message || String(err) });
+      authActions.set(owner, { kind: 'job', status: 'error', error: err.message || String(err) });
     } finally {
-      setProfileAuthBusy(profile.id, false);
+      authActions.finish(owner);
     }
   }
 
-  async function pollProfileAuthJob(profileId, jobId){
+  async function pollProfileAuthJob(owner, jobId){
+    if (!authActions.current(owner)) return;
     try {
       const response = await AgentApi.settings.getCliProfileAuthJob(jobId);
+      if (!authActions.current(owner)) return;
       const job = response.job;
-      setProfileAuthState(profileId, { kind: 'job', status: job.status, job });
-      if (job.status === 'running' && mountedRef.current) {
-        window.setTimeout(() => pollProfileAuthJob(profileId, jobId), 1000);
-      }
+      authActions.set(owner, { kind: 'job', status: job.status, job });
+      if (job.status === 'running') window.setTimeout(() => pollProfileAuthJob(owner, jobId), 1000);
     } catch (err) {
-      setProfileAuthState(profileId, { kind: 'job', status: 'error', error: err.message || String(err) });
+      authActions.set(owner, { kind: 'job', status: 'error', error: err.message || String(err) });
     }
   }
 
   async function cancelProfileAuth(profile){
-    const state = authStateById[profile.id];
+    const state = authActions.state(profile);
     const jobId = state && state.job && state.job.id;
     if (!jobId) return;
-    setProfileAuthBusy(profile.id, true);
+    const owner = authActions.begin(profile, state);
+    if (!owner) return;
     try {
       const response = await AgentApi.settings.cancelCliProfileAuth(jobId);
-      setProfileAuthState(profile.id, { kind: 'job', status: response.job.status, job: response.job });
+      authActions.set(owner, { kind: 'job', status: response.job.status, job: response.job });
     } catch (err) {
-      setProfileAuthState(profile.id, { kind: 'job', status: 'error', error: err.message || String(err) });
+      authActions.set(owner, { kind: 'job', status: 'error', error: err.message || String(err) });
     } finally {
-      setProfileAuthBusy(profile.id, false);
+      authActions.finish(owner);
     }
   }
 
@@ -1173,19 +1189,21 @@ function CliProfilesTab({ settings, backends, onPatch, onSave, saving, onValidat
         {profiles.length === 0 ? (
           <div className="settings-empty u-dim">No CLI profiles are configured yet.</div>
         ) : profiles.map(profile => {
+          const runtimeImplemented = isCliProfileRuntimeImplemented(profile);
           const isKiro = profile.harness === 'kiro';
           const isOpenCode = profile.harness === 'opencode';
           const isCopilot = profile.harness === 'copilot';
+          const isAntigravity = profile.harness === 'antigravity';
           const isClaudeCode = profile.harness === 'claude-code';
           const claudeCodeProvider = claudeProvider(profile);
           const isClaudeBedrock = isClaudeCode && claudeCodeProvider === 'bedrock';
           const isServerProfile = isServerConfiguredProfile(profile);
-          const isAccount = !isKiro && !isOpenCode && !isCopilot && profile.authMode === 'account';
+          const isAccount = runtimeImplemented && !isKiro && !isOpenCode && !isCopilot && !isAntigravity && profile.authMode === 'account';
           const expanded = expandedProfileId === profile.id;
-          const setupLabel = isAccount ? 'Account profile' : 'Self-configured';
+          const setupLabel = !runtimeImplemented ? 'Unavailable' : isAccount ? 'Account profile' : 'Self-configured';
           const envError = envErrorsById[profile.id];
-          const authState = authStateById[profile.id];
-          const authBusy = !!authBusyById[profile.id];
+          const authState = authActions.state(profile);
+          const authBusy = authActions.busy(profile);
           const authRunning = !!(authState && authState.job && authState.job.status === 'running');
           const authText = authStateText(authState);
           const protocol = protocolLabel(profile);
@@ -1284,6 +1302,7 @@ function CliProfilesTab({ settings, backends, onPatch, onSave, saving, onValidat
                           disabled={isServerProfile}
                           onChange={(e) => onHarnessChange(profile, e.target.value)}
                         >
+                          {!runtimeImplemented ? <option value={profile.harness} disabled>{cliHarnessLabel(profile.harness)} (unavailable)</option> : null}
                           {CLI_HARNESS_OPTIONS.map(v => <option key={v.id} value={v.id}>{v.label}</option>)}
                         </select>
                         {Ico.chevD(12)}
@@ -1343,11 +1362,11 @@ function CliProfilesTab({ settings, backends, onPatch, onSave, saving, onValidat
                     ) : null}
                   </div>
                   <div className="cli-profile-grid">
-                    <Field label="Setup mode" hint={isKiro ? 'Kiro is self-configured only for now.' : isOpenCode ? 'OpenCode provider credentials are managed by OpenCode for now.' : isCopilot ? 'GitHub Copilot reuses the copilot CLI login already on this server.' : undefined}>
+                    {runtimeImplemented ? <Field label="Setup mode" hint={isAntigravity ? 'Antigravity reuses shared terminal login on this server; account isolation is not supported.' : isKiro ? 'Kiro is self-configured only for now.' : isOpenCode ? 'OpenCode provider credentials are managed by OpenCode for now.' : isCopilot ? 'GitHub Copilot reuses the copilot CLI login already on this server.' : undefined}>
                       <div className="settings-select-wrap">
                         <select
-                          value={(isKiro || isOpenCode || isCopilot) ? 'server-configured' : (profile.authMode || 'server-configured')}
-                          disabled={isKiro || isOpenCode || isCopilot}
+                          value={(isKiro || isOpenCode || isCopilot || isAntigravity) ? 'server-configured' : (profile.authMode || 'server-configured')}
+                          disabled={isKiro || isOpenCode || isCopilot || isAntigravity}
                           onChange={(e) => onSetupModeChange(profile, e.target.value)}
                         >
                           <option value="server-configured">Self-configured</option>
@@ -1355,14 +1374,15 @@ function CliProfilesTab({ settings, backends, onPatch, onSave, saving, onValidat
                         </select>
                         {Ico.chevD(12)}
                       </div>
-                    </Field>
+                    </Field> : null}
                     {!isKiro ? (
                       <Field label="Command" hint="Optional executable override. Leave blank for the harness default.">
                         <input
                           className="inp u-mono"
                           value={profile.command || ''}
                           placeholder={cliDefaultCommand(profile.harness)}
-                          onChange={(e) => patchProfile(profile.id, { command: e.target.value || undefined })}
+                          disabled={!runtimeImplemented}
+                          onChange={(e) => { if (runtimeImplemented) patchProfile(profile.id, { command: e.target.value || undefined }); }}
                         />
                       </Field>
                     ) : null}
@@ -1439,7 +1459,12 @@ function CliProfilesTab({ settings, backends, onPatch, onSave, saving, onValidat
                     </div>
                   ) : null}
 
-                  {isAccount ? (
+                  {!runtimeImplemented ? (
+                    <div className="settings-warning">
+                      <b>Unavailable</b>
+                      <div>{ANTIGRAVITY_UNAVAILABLE_REASON}</div>
+                    </div>
+                  ) : isAccount ? (
                     <>
                       <Field label="Config directory" hint={cliConfigDirField(profile.harness).hint}>
                         <input
@@ -1507,11 +1532,13 @@ function CliProfilesTab({ settings, backends, onPatch, onSave, saving, onValidat
                         </Field>
                       ) : null}
                       <div className="cli-self-note">
-                        <span className="dot-ok"/>
+                        {!isAntigravity ? <span className="dot-ok"/> : null}
                         <div>
                           <b>Uses CLI state already on this server.</b>
                           <div className="u-dim" style={{fontSize: 12, marginTop: 2}}>
-                            {isKiro ? (
+                            {isAntigravity ? (
+                  <>Sign in with Antigravity in a terminal on this server, then use Check login. Runtime availability is checked separately. Select this profile explicitly for chat or tool-enabled processors. PNG images and OCR require a supported Gemini vision model (such as gemini-4-neon, gemini-4-carbon, gemini-4-hydrogen, or gemini-3.8-flash) on macOS arm64; other direct chat media, tool-free Memory, goals and plans remain unavailable.</>
+                            ) : isKiro ? (
                               <>Configure Kiro on the server and use this self-configured profile. Kiro does not expose a dedicated account/config directory override yet.</>
                             ) : isOpenCode ? (
                               <>Configure OpenCode on the server with <code>opencode auth login</code>. This profile selects the OpenCode provider.</>
@@ -1523,6 +1550,9 @@ function CliProfilesTab({ settings, backends, onPatch, onSave, saving, onValidat
                               <>Self-configured profiles inherit the host's existing <code>{cliSelfConfiguredHome(profile.harness)}</code> directory and shell environment. No directory or env overrides needed.</>
                             )}
                           </div>
+                          {isAntigravity ? <AntigravitySettings profile={profile} authState={authState} authBusy={authBusy}
+                            saving={saving || hasEnvErrors} onCheck={checkProfileAuth} onSave={onSave}
+                            api={AgentApi} normalize={normalizeUiProfile}/> : null}
                           {(isOpenCode || isCopilot) ? (
                             <div className="cli-auth-actions" style={{marginTop: 10}}>
                               <button
@@ -1530,7 +1560,7 @@ function CliProfilesTab({ settings, backends, onPatch, onSave, saving, onValidat
                                 className="btn"
                                 disabled={saving || authBusy || authRunning}
                                 onClick={() => checkProfileAuth(profile)}
-                              >{isCopilot ? 'Check GitHub Copilot' : 'Check OpenCode'}</button>
+                              >{isAntigravity ? 'Check login' : isCopilot ? 'Check GitHub Copilot' : 'Check OpenCode'}</button>
                               {isCopilot ? <>
                                 <button type="button" className="btn primary"
                                   disabled={saving || authBusy || authRunning}
@@ -1582,17 +1612,15 @@ function SettingsMemoryTab({ settings, backends, profileBackends, loadProfileBac
   const fallbackBackend = settings.defaultBackend || '';
   const selectedProfile = profileForSetting(profiles, mem.cliProfileId, mem.cliBackend, fallbackBackend, settings.defaultCliProfileId);
   const selectedProfileId = selectedProfile ? selectedProfile.id : null;
-  React.useEffect(() => {
-    if (selectedProfileId && loadProfileBackend) loadProfileBackend(selectedProfileId);
-  }, [selectedProfileId, loadProfileBackend]);
   const models = selectedProfile
     ? modelsForProfile(backends, profileBackends, selectedProfile)
-    : modelsForBackend(backends, fallbackBackend);
-  const modelId = mem.cliModel || defaultModelId(models) || '';
+    : mem.cliProfileId ? [] : modelsForBackend(backends, fallbackBackend);
+  const modelId = settingsModelId(selectedProfile, mem.cliModel, models);
+  useSettingsModelCatalog(selectedProfile, modelId, loadProfileBackend);
   const efforts = selectedProfile
     ? effortLevelsForProfile(backends, profileBackends, selectedProfile, modelId)
-    : effortLevelsForModel(backends, fallbackBackend, modelId);
-  const effort = mem.cliEffort || defaultEffortFor(efforts) || '';
+    : mem.cliProfileId ? [] : effortLevelsForModel(backends, fallbackBackend, modelId);
+  const effort = settingsEffortValue(selectedProfile, mem.cliEffort, efforts);
   const processorStatus = mem.lastProcessorStatus || null;
   const statusMatches = memoryProcessorStatusMatches(processorStatus, selectedProfile, fallbackBackend);
   const visibleStatus = statusMatches ? processorStatus : null;
@@ -1607,7 +1635,7 @@ function SettingsMemoryTab({ settings, backends, profileBackends, loadProfileBac
     const profile = profiles.find(p => p.id === v);
     if (!profile) return;
     const m = modelsForProfile(backends, profileBackends, profile);
-    const newModel = defaultModelId(m);
+    const newModel = settingsModelId(profile, undefined, m);
     const e = effortLevelsForProfile(backends, profileBackends, profile, newModel);
     patchMem({
       cliProfileId: profile.id,
@@ -1617,10 +1645,11 @@ function SettingsMemoryTab({ settings, backends, profileBackends, loadProfileBac
     });
   }
   function onModelChange(v){
+    if (selectedProfile?.harness === 'antigravity' && !models.some(model => model.id === v)) return;
     const e = selectedProfile
       ? effortLevelsForProfile(backends, profileBackends, selectedProfile, v)
       : effortLevelsForModel(backends, fallbackBackend, v);
-    patchMem({ cliModel: v, cliEffort: defaultEffortFor(e) });
+    patchMem({ cliModel: v, cliEffort: effortAfterModelChange(selectedProfile, mem.cliEffort, e) });
   }
 
   return (
@@ -1655,21 +1684,18 @@ function SettingsMemoryTab({ settings, backends, profileBackends, loadProfileBac
         <ProcessorProfileSelect role="restrictedText" label="Memory" profiles={profiles} selectedId={mem.cliProfileId || selectedProfileId}
           metadataForProfile={profile => backendForProfile(backends, profileBackends, profile)} onChange={onProfileChange}/>
       </Field>
-      {models.length ? (
+      {models.length || modelId || selectedProfile?.harness === 'antigravity' ? (
         <Field label="Memory model">
           <select value={modelId} onChange={(e) => onModelChange(e.target.value)}>
-            {modelId && !models.some(m => m.id === modelId) ? <option value={modelId} disabled>{modelId} (unavailable)</option> : null}
+            <SettingsModelFallback profile={selectedProfile} model={modelId} models={models}/>
             {models.map(m => <option key={m.id} value={m.id}>{modelDisplayLabel(m)}</option>)}
           </select>
         </Field>
       ) : null}
-      {efforts.length ? (
+      {efforts.length || effort || selectedProfile?.harness === 'antigravity' ? (
         <Field label="Memory effort">
-          <Seg
-            value={effort}
-            onChange={(v) => patchMem({ cliEffort: v })}
-            options={efforts.map(lv => ({ id: lv, label: lv }))}
-          />
+          <SettingsEffortControl profile={selectedProfile} modelAvailable={models.some(model => model.id === modelId)}
+            value={effort} levels={efforts} onChange={v => patchMem({ cliEffort: v })} Seg={Seg}/>
         </Field>
       ) : null}
     </div>
@@ -1693,7 +1719,8 @@ function SettingsKbTab({ settings, backends, profileBackends, loadProfileBackend
     : imageProfiles;
   const igModels = igProfile ? modelsForProfileInput(backends, profileBackends, igProfile, 'image') : [];
   const igAllModels = igProfile ? modelsForProfile(backends, profileBackends, igProfile) : [];
-  const igModel = kb.ingestionCliModel || defaultModelId(igModels) || '';
+  const igModel = settingsModelId(igProfile, kb.ingestionCliModel, igModels);
+  useSettingsModelCatalog(igProfile, igModel, loadProfileBackend, true, false);
   const selectedIgModel = igAllModels.find(model => model.id === igModel) || null;
   const staleIgModel = !!(igModel && igAllModels.length > 0 && !selectedIgModel && !igModels.some(model => model.id === igModel));
   const igModelOptions = selectedIgModel && !igModels.some(model => model.id === selectedIgModel.id)
@@ -1704,29 +1731,31 @@ function SettingsKbTab({ settings, backends, profileBackends, loadProfileBackend
   const igProfileUnsupported = !!(igProfile && !imageProfiles.some(profile => profile.id === igProfile.id));
   const igModelUnsupported = staleIgModel || !!(selectedIgModel && !modelSupportsInput(selectedIgModel, 'image'));
   const igEfforts = igProfile ? effortLevelsForProfile(backends, profileBackends, igProfile, igModel) : [];
-  const igEffort = kb.ingestionCliEffort || defaultEffortFor(igEfforts) || '';
+  const igEffort = settingsEffortValue(igProfile, kb.ingestionCliEffort, igEfforts);
 
   // Digestion picks
   const dgProfile = profileForSetting(profiles, kb.digestionCliProfileId, kb.digestionCliBackend, fallbackBackend, settings.defaultCliProfileId);
   const dgModels = dgProfile
     ? modelsForProfile(backends, profileBackends, dgProfile)
-    : modelsForBackend(backends, fallbackBackend);
-  const dgModel = kb.digestionCliModel || defaultModelId(dgModels) || '';
+    : kb.digestionCliProfileId ? [] : modelsForBackend(backends, fallbackBackend);
+  const dgModel = settingsModelId(dgProfile, kb.digestionCliModel, dgModels);
+  useSettingsModelCatalog(dgProfile, dgModel, loadProfileBackend, true, false);
   const dgEfforts = dgProfile
     ? effortLevelsForProfile(backends, profileBackends, dgProfile, dgModel)
-    : effortLevelsForModel(backends, fallbackBackend, dgModel);
-  const dgEffort = kb.digestionCliEffort || defaultEffortFor(dgEfforts) || '';
+    : kb.digestionCliProfileId ? [] : effortLevelsForModel(backends, fallbackBackend, dgModel);
+  const dgEffort = settingsEffortValue(dgProfile, kb.digestionCliEffort, dgEfforts);
 
   // Dreaming picks
   const drProfile = profileForSetting(profiles, kb.dreamingCliProfileId, kb.dreamingCliBackend, fallbackBackend, settings.defaultCliProfileId);
   const drModels = drProfile
     ? modelsForProfile(backends, profileBackends, drProfile)
-    : modelsForBackend(backends, fallbackBackend);
-  const drModel = kb.dreamingCliModel || defaultModelId(drModels) || '';
+    : kb.dreamingCliProfileId ? [] : modelsForBackend(backends, fallbackBackend);
+  const drModel = settingsModelId(drProfile, kb.dreamingCliModel, drModels);
+  useSettingsModelCatalog(drProfile, drModel, loadProfileBackend, true, false);
   const drEfforts = drProfile
     ? effortLevelsForProfile(backends, profileBackends, drProfile, drModel)
-    : effortLevelsForModel(backends, fallbackBackend, drModel);
-  const drEffort = kb.dreamingCliEffort || defaultEffortFor(drEfforts) || '';
+    : kb.dreamingCliProfileId ? [] : effortLevelsForModel(backends, fallbackBackend, drModel);
+  const drEffort = settingsEffortValue(drProfile, kb.dreamingCliEffort, drEfforts);
 
   const concurrency = Number.isFinite(kb.cliConcurrency) ? kb.cliConcurrency : 2;
   const convertSlides = !!kb.convertSlidesToImages;
@@ -1767,37 +1796,40 @@ function SettingsKbTab({ settings, backends, profileBackends, loadProfileBackend
     const profile = profiles.find(p => p.id === v);
     if (!profile) return;
     const m = modelsForProfileInput(backends, profileBackends, profile, 'image');
-    const newModel = defaultModelId(m);
+    const newModel = settingsModelId(profile, undefined, m);
     const e = effortLevelsForProfile(backends, profileBackends, profile, newModel);
     patchKb({ ingestionCliProfileId: profile.id, ingestionCliBackend: backendIdForProfile(profile), ingestionCliModel: newModel, ingestionCliEffort: defaultEffortFor(e) });
   }
   function onIgModel(v){
+    if (igProfile?.harness === 'antigravity' && !igModels.some(model => model.id === v)) return;
     const e = igProfile ? effortLevelsForProfile(backends, profileBackends, igProfile, v) : [];
-    patchKb({ ingestionCliModel: v, ingestionCliEffort: defaultEffortFor(e) });
+    patchKb({ ingestionCliModel: v, ingestionCliEffort: effortAfterModelChange(igProfile, kb.ingestionCliEffort, e) });
   }
   function onDgProfile(v){
     const profile = profiles.find(p => p.id === v);
     if (!profile) return;
     const m = modelsForProfile(backends, profileBackends, profile);
-    const newModel = defaultModelId(m);
+    const newModel = settingsModelId(profile, undefined, m);
     const e = effortLevelsForProfile(backends, profileBackends, profile, newModel);
     patchKb({ digestionCliProfileId: profile.id, digestionCliBackend: backendIdForProfile(profile), digestionCliModel: newModel, digestionCliEffort: defaultEffortFor(e) });
   }
   function onDgModel(v){
+    if (dgProfile?.harness === 'antigravity' && !dgModels.some(model => model.id === v)) return;
     const e = dgProfile ? effortLevelsForProfile(backends, profileBackends, dgProfile, v) : effortLevelsForModel(backends, fallbackBackend, v);
-    patchKb({ digestionCliModel: v, digestionCliEffort: defaultEffortFor(e) });
+    patchKb({ digestionCliModel: v, digestionCliEffort: effortAfterModelChange(dgProfile, kb.digestionCliEffort, e) });
   }
   function onDrProfile(v){
     const profile = profiles.find(p => p.id === v);
     if (!profile) return;
     const m = modelsForProfile(backends, profileBackends, profile);
-    const newModel = defaultModelId(m);
+    const newModel = settingsModelId(profile, undefined, m);
     const e = effortLevelsForProfile(backends, profileBackends, profile, newModel);
     patchKb({ dreamingCliProfileId: profile.id, dreamingCliBackend: backendIdForProfile(profile), dreamingCliModel: newModel, dreamingCliEffort: defaultEffortFor(e) });
   }
   function onDrModel(v){
+    if (drProfile?.harness === 'antigravity' && !drModels.some(model => model.id === v)) return;
     const e = drProfile ? effortLevelsForProfile(backends, profileBackends, drProfile, v) : effortLevelsForModel(backends, fallbackBackend, v);
-    patchKb({ dreamingCliModel: v, dreamingCliEffort: defaultEffortFor(e) });
+    patchKb({ dreamingCliModel: v, dreamingCliEffort: effortAfterModelChange(drProfile, kb.dreamingCliEffort, e) });
   }
   function onConcurrency(v){
     const n = parseInt(v, 10);
@@ -1852,9 +1884,10 @@ function SettingsKbTab({ settings, backends, profileBackends, loadProfileBackend
           This profile cannot be used for KB image conversion because its backend/model metadata does not report image input support.
         </div>
       ) : null}
-      {igProfile && igModelOptions.length ? (
+      {igProfile && (igModelOptions.length || igModel || igProfile.harness === 'antigravity') ? (
         <Field label="Ingestion model">
           <select value={igModel} onChange={(e) => onIgModel(e.target.value)}>
+            <SettingsModelFallback profile={igProfile} model={igModel} models={igModelOptions}/>
             {igModelOptions.map(m => (
               <option key={m.id} value={m.id} disabled={igModelUnsupported && m.id === igModel}>
                 {modelDisplayLabel(m)}{igModelUnsupported && m.id === igModel ? ' (no image input)' : ''}
@@ -1868,13 +1901,10 @@ function SettingsKbTab({ settings, backends, profileBackends, loadProfileBackend
           The selected ingestion model does not report image input support or is no longer in the profile model catalog. Pick an image-capable model or clear the ingestion profile.
         </div>
       ) : null}
-      {igProfile && igEfforts.length ? (
+      {igProfile && (igEfforts.length || igEffort || igProfile.harness === 'antigravity') ? (
         <Field label="Ingestion effort">
-          <Seg
-            value={igEffort}
-            onChange={(v) => patchKb({ ingestionCliEffort: v })}
-            options={igEfforts.map(lv => ({ id: lv, label: lv }))}
-          />
+          <SettingsEffortControl profile={igProfile} modelAvailable={igModels.some(model => model.id === igModel)}
+            value={igEffort} levels={igEfforts} onChange={v => patchKb({ ingestionCliEffort: v })} Seg={Seg}/>
         </Field>
       ) : null}
 
@@ -1883,21 +1913,18 @@ function SettingsKbTab({ settings, backends, profileBackends, loadProfileBackend
         <ProcessorProfileSelect profiles={profiles} selectedId={kb.digestionCliProfileId || (dgProfile && dgProfile.id)} label="KB digestion" sequential={gleaningEnabled}
           metadataForProfile={profile => backendForProfile(backends, profileBackends, profile)} onChange={onDgProfile}/>
       </Field>
-      {dgModels.length ? (
+      {dgModels.length || dgModel || dgProfile?.harness === 'antigravity' ? (
         <Field label="Digestion model">
           <select value={dgModel} onChange={(e) => onDgModel(e.target.value)}>
-            {dgModel && !dgModels.some(m => m.id === dgModel) ? <option value={dgModel} disabled>{dgModel} (unavailable)</option> : null}
+            <SettingsModelFallback profile={dgProfile} model={dgModel} models={dgModels}/>
             {dgModels.map(m => <option key={m.id} value={m.id}>{modelDisplayLabel(m)}</option>)}
           </select>
         </Field>
       ) : null}
-      {dgEfforts.length ? (
+      {dgEfforts.length || dgEffort || dgProfile?.harness === 'antigravity' ? (
         <Field label="Digestion effort">
-          <Seg
-            value={dgEffort}
-            onChange={(v) => patchKb({ digestionCliEffort: v })}
-            options={dgEfforts.map(lv => ({ id: lv, label: lv }))}
-          />
+          <SettingsEffortControl profile={dgProfile} modelAvailable={dgModels.some(model => model.id === dgModel)}
+            value={dgEffort} levels={dgEfforts} onChange={v => patchKb({ digestionCliEffort: v })} Seg={Seg}/>
         </Field>
       ) : null}
 
@@ -1906,21 +1933,18 @@ function SettingsKbTab({ settings, backends, profileBackends, loadProfileBackend
         <ProcessorProfileSelect profiles={profiles} selectedId={kb.dreamingCliProfileId || (drProfile && drProfile.id)} label="KB dreaming"
           metadataForProfile={profile => backendForProfile(backends, profileBackends, profile)} onChange={onDrProfile}/>
       </Field>
-      {drModels.length ? (
+      {drModels.length || drModel || drProfile?.harness === 'antigravity' ? (
         <Field label="Dreaming model">
           <select value={drModel} onChange={(e) => onDrModel(e.target.value)}>
-            {drModel && !drModels.some(m => m.id === drModel) ? <option value={drModel} disabled>{drModel} (unavailable)</option> : null}
+            <SettingsModelFallback profile={drProfile} model={drModel} models={drModels}/>
             {drModels.map(m => <option key={m.id} value={m.id}>{modelDisplayLabel(m)}</option>)}
           </select>
         </Field>
       ) : null}
-      {drEfforts.length ? (
+      {drEfforts.length || drEffort || drProfile?.harness === 'antigravity' ? (
         <Field label="Dreaming effort">
-          <Seg
-            value={drEffort}
-            onChange={(v) => patchKb({ dreamingCliEffort: v })}
-            options={drEfforts.map(lv => ({ id: lv, label: lv }))}
-          />
+          <SettingsEffortControl profile={drProfile} modelAvailable={drModels.some(model => model.id === drModel)}
+            value={drEffort} levels={drEfforts} onChange={v => patchKb({ dreamingCliEffort: v })} Seg={Seg}/>
         </Field>
       ) : null}
 
@@ -1963,17 +1987,15 @@ function SettingsWorkspaceContextTab({ settings, backends, profileBackends, load
   const fallbackBackend = settings.defaultBackend || '';
   const selectedProfile = profileForSetting(profiles, workspaceContext.cliProfileId, workspaceContext.cliBackend, fallbackBackend, settings.defaultCliProfileId);
   const selectedProfileId = selectedProfile ? selectedProfile.id : null;
-  React.useEffect(() => {
-    if (selectedProfileId && loadProfileBackend) loadProfileBackend(selectedProfileId);
-  }, [selectedProfileId, loadProfileBackend]);
   const models = selectedProfile
     ? modelsForProfile(backends, profileBackends, selectedProfile)
-    : modelsForBackend(backends, fallbackBackend);
-  const modelId = workspaceContext.cliModel || defaultModelId(models) || '';
+    : workspaceContext.cliProfileId ? [] : modelsForBackend(backends, fallbackBackend);
+  const modelId = settingsModelId(selectedProfile, workspaceContext.cliModel, models);
+  useSettingsModelCatalog(selectedProfile, modelId, loadProfileBackend);
   const efforts = selectedProfile
     ? effortLevelsForProfile(backends, profileBackends, selectedProfile, modelId)
-    : effortLevelsForModel(backends, fallbackBackend, modelId);
-  const effort = workspaceContext.cliEffort || defaultEffortFor(efforts) || '';
+    : workspaceContext.cliProfileId ? [] : effortLevelsForModel(backends, fallbackBackend, modelId);
+  const effort = settingsEffortValue(selectedProfile, workspaceContext.cliEffort, efforts);
   const scanInterval = Number.isFinite(workspaceContext.scanIntervalMinutes) ? workspaceContext.scanIntervalMinutes : 5;
   const scanConcurrency = Number.isFinite(workspaceContext.cliConcurrency) ? workspaceContext.cliConcurrency : 1;
   const maintenanceInterval = Number.isFinite(workspaceContext.maintenanceIntervalHours) ? workspaceContext.maintenanceIntervalHours : 24;
@@ -1986,7 +2008,7 @@ function SettingsWorkspaceContextTab({ settings, backends, profileBackends, load
     const profile = profiles.find(p => p.id === v);
     if (!profile) return;
     const m = modelsForProfile(backends, profileBackends, profile);
-    const newModel = defaultModelId(m);
+    const newModel = settingsModelId(profile, undefined, m);
     const e = effortLevelsForProfile(backends, profileBackends, profile, newModel);
     patchContext({
       cliProfileId: profile.id,
@@ -1996,10 +2018,11 @@ function SettingsWorkspaceContextTab({ settings, backends, profileBackends, load
     });
   }
   function onModelChange(v){
+    if (selectedProfile?.harness === 'antigravity' && !models.some(model => model.id === v)) return;
     const e = selectedProfile
       ? effortLevelsForProfile(backends, profileBackends, selectedProfile, v)
       : effortLevelsForModel(backends, fallbackBackend, v);
-    patchContext({ cliModel: v, cliEffort: defaultEffortFor(e) });
+    patchContext({ cliModel: v, cliEffort: effortAfterModelChange(selectedProfile, workspaceContext.cliEffort, e) });
   }
   function onScanInterval(v){
     const n = Number(v);
@@ -2032,21 +2055,18 @@ function SettingsWorkspaceContextTab({ settings, backends, profileBackends, load
         <ProcessorProfileSelect profiles={profiles} selectedId={workspaceContext.cliProfileId || selectedProfileId} label="Workspace Context"
           metadataForProfile={profile => backendForProfile(backends, profileBackends, profile)} onChange={onProfileChange}/>
       </Field>
-      {models.length ? (
+      {models.length || modelId || selectedProfile?.harness === 'antigravity' ? (
         <Field label="Workspace Context model">
           <select value={modelId} onChange={(e) => onModelChange(e.target.value)}>
-            {modelId && !models.some(m => m.id === modelId) ? <option value={modelId} disabled>{modelId} (unavailable)</option> : null}
+            <SettingsModelFallback profile={selectedProfile} model={modelId} models={models}/>
             {models.map(m => <option key={m.id} value={m.id}>{modelDisplayLabel(m)}</option>)}
           </select>
         </Field>
       ) : null}
-      {efforts.length ? (
+      {efforts.length || effort || selectedProfile?.harness === 'antigravity' ? (
         <Field label="Workspace Context effort">
-          <Seg
-            value={effort}
-            onChange={(v) => patchContext({ cliEffort: v })}
-            options={efforts.map(lv => ({ id: lv, label: lv }))}
-          />
+          <SettingsEffortControl profile={selectedProfile} modelAvailable={models.some(model => model.id === modelId)}
+            value={effort} levels={efforts} onChange={v => patchContext({ cliEffort: v })} Seg={Seg}/>
         </Field>
       ) : null}
 

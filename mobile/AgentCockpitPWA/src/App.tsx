@@ -3,7 +3,6 @@ import { AgentAPIError, AgentCockpitAPI } from './api';
 import {
   ALL_WORKSPACES,
   backendIdForProfile,
-  chooseResetProfileRepair,
   conversationListItemFromConversation,
   modelDisplayLabel,
   patchConversationMessage,
@@ -33,7 +32,7 @@ import { useGoalState } from './useGoalState';
 import { useChatStreamConnection } from './useChatStreamConnection';
 import { useListStreamMonitor } from './useListStreamMonitor';
 import { useSendPipeline } from './useSendPipeline';
-import { useRunSelection } from './useRunSelection';
+import { resolveRunResetSelection, useRunSelection } from './useRunSelection';
 import { useWorkspaceExplorer } from './useWorkspaceExplorer';
 import { useVisibleIntervalRefresh } from './useMobileLifecycle';
 import { useViewportHeightVar } from './useViewportHeightVar';
@@ -71,11 +70,14 @@ export default function App() {
   const [workspaceFilter, setWorkspaceFilter] = useState(ALL_WORKSPACES);
   const [activeConversation, setActiveConversation] = useState<Conversation | null>(null);
   const [draft, setDraft] = useState('');
+  const draftsByConvRef = useRef(new Map<string, string>());
+  const attachmentsByConvRef = useRef(new Map<string, typeof pendingAttachments>());
   const [pendingInteraction, setPendingInteraction] = useState<PendingInteraction | null>(null);
   const [interactionAnswer, setInteractionAnswer] = useState('');
   const {
     availableProfiles,
     selectedProfile,
+    runtimeImplemented,
     profileSelectionLocked,
     profileMetadata,
     selectedCliProfileId,
@@ -116,6 +118,7 @@ export default function App() {
     handleAttachmentFiles,
     removePendingAttachment,
     ocrPendingAttachment,
+    retireTransientAttachmentWork,
   } = usePendingAttachments({
     activeConversation,
     activeConversationRef,
@@ -425,6 +428,12 @@ export default function App() {
 
   async function openConversation(id: string) {
     try {
+      const previousConvId = activeConversationRef.current?.id;
+      if (previousConvId && previousConvId !== id) {
+        draftsByConvRef.current.set(previousConvId, draft);
+        const retained = retireTransientAttachmentWork({ preserveCompleted: true });
+        attachmentsByConvRef.current.set(previousConvId, retained);
+      }
       setLoading(true);
       setErrorMessage(null);
       closeStreamSocket();
@@ -437,11 +446,13 @@ export default function App() {
       setActiveStreamIDs(streamIDs);
       setActiveConversation(conversation);
       activeConversationRef.current = conversation;
-      setDraft('');
+      if (previousConvId !== id) {
+        setDraft(draftsByConvRef.current.get(id) || '');
+        setPendingAttachments(attachmentsByConvRef.current.get(id) || []);
+      }
       setStreamText('');
       setShowStreamPlaceholder(streamActive);
       setPendingInteraction(null);
-      setPendingAttachments([]);
       setGoalMode(false);
       hydrateSelectionFromConversation(conversation);
       setIsStreaming(streamActive);
@@ -550,7 +561,11 @@ export default function App() {
     }
     try {
       const renamed = await clientRef.current.renameConversation(conversation.id, title);
-      setActiveConversation(renamed);
+      setActiveConversation((current) => {
+        if (!current || current.id !== renamed.id) return current;
+        activeConversationRef.current = renamed;
+        return renamed;
+      });
       setConversations((items) => items.map((item) => (item.id === renamed.id ? { ...item, title: renamed.title } : item)));
       setActionsVisible(false);
     } catch (error) {
@@ -598,18 +613,20 @@ export default function App() {
 
   async function resetActiveSession() {
     const conversation = activeConversation;
-    if (!conversation || isStreaming || !window.confirm('Reset this session and start a fresh CLI session?')) {
+    if (!conversation || isStreaming) {
       return;
     }
-    const storedProfileMissing = !!conversation.cliProfileId
-      && !availableProfiles.some((profile) => profile.id === conversation.cliProfileId);
-    const resetProfile = chooseResetProfileRepair(availableProfiles, conversation, selectedCliProfileId);
-    if (storedProfileMissing) {
-      if (!resetProfile) {
-        setErrorMessage('Choose a replacement CLI profile before resetting this conversation.');
-        return;
-      }
+    const { profile: resetProfile, error: resetError } = resolveRunResetSelection(
+      settings?.cliProfiles || [], conversation, selectedCliProfileId,
+    );
+    if (resetError) {
+      setErrorMessage(resetError);
+      return;
     }
+    const confirmation = resetProfile
+      ? `Reset this session using ${resetProfile.name}? This profile may summarize the previous discussion.`
+      : 'Reset this session and start a fresh CLI session?';
+    if (!window.confirm(confirmation)) return;
     try {
       setLoading(true);
       setErrorMessage(null);
@@ -619,6 +636,7 @@ export default function App() {
         backend: backendIdForProfile(resetProfile),
       } : undefined);
       setActiveConversation(response.conversation);
+      activeConversationRef.current = response.conversation;
       setConversations((items) =>
         items.map((item) =>
           item.id === response.conversation.id
@@ -640,7 +658,7 @@ export default function App() {
       );
       setStreamText('');
       setPendingInteraction(null);
-      setPendingAttachments([]);
+      retireTransientAttachmentWork({ preserveCompleted: true });
       applySessionReset(response);
       await refreshConversationList();
     } catch (error) {
@@ -858,8 +876,11 @@ export default function App() {
       {settingsVisible ? (
         <RunSettingsModal
           profiles={availableProfiles}
+          selectedProfile={selectedProfile}
+          runtimeImplemented={runtimeImplemented}
           selectedCliProfileId={selectedCliProfileId}
           selectedBackendMetadata={selectedBackendMetadata}
+          selectedBackendID={selectedBackendID}
           selectedModel={selectedModel}
           selectedEffort={selectedEffort}
           selectedClaudeCodeMode={selectedClaudeCodeMode}
@@ -893,6 +914,7 @@ export default function App() {
         <ReadOnlySessionScreen
           client={clientRef.current}
           backends={backends}
+          cliProfiles={settings?.cliProfiles}
           conversation={activeConversation}
           session={sessionViewer.session}
           messages={sessionViewer.messages}

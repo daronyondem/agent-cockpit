@@ -11,6 +11,7 @@ export function UsageBar({ usage, backend }: { usage?: Usage; backend?: string }
   const tokens = usageTokenTotal(usage);
   const context = usage.contextUsagePercentage ?? 0;
   const cortex = backend === 'cortex-code';
+  const antigravity = backend === 'antigravity';
   const reportedCost = Number(usage.costUsd) || 0;
   const estimatedCost = Number(usage.estimatedCostUsd) || 0;
   const unavailable = isUsageCostUnavailable(usage, backend);
@@ -21,7 +22,7 @@ export function UsageBar({ usage, backend }: { usage?: Usage; backend?: string }
         <div>
           <span className="usage-label">Tokens</span>
           <span className="usage-value">{tokens.toLocaleString()}</span>
-          <span className="usage-track"><i style={{ width: `${Math.min(100, Math.max(cortex ? 0 : 4, context))}%` }} /></span>
+          <span className="usage-track"><i style={{ width: `${Math.min(100, Math.max(cortex || antigravity ? 0 : 4, context))}%` }} /></span>
         </div>
         <div>
           <span className="usage-label">{backend === 'grok-build' ? 'Reported model cost' : 'Cost'}</span>
@@ -36,16 +37,16 @@ export function UsageBar({ usage, backend }: { usage?: Usage; backend?: string }
         <div>
           <span className="usage-label">Context</span>
           <span className="usage-value">{usage.contextUsagePercentage !== undefined ? formatPercent(usage.contextUsagePercentage) : 'n/a'}</span>
-          <span className="usage-track"><i style={{ width: `${Math.min(100, Math.max(cortex ? 0 : 4, context))}%` }} /></span>
+          <span className="usage-track"><i style={{ width: `${Math.min(100, Math.max(cortex || antigravity ? 0 : 4, context))}%` }} /></span>
         </div>
       </div>
-      {cortex ? <details className="usage-breakdown">
+      {cortex || antigravity ? <details className="usage-breakdown">
         <summary>Token breakdown</summary>
         <dl>{[
           ['Fresh input', usage.inputTokens], ['Output', usage.outputTokens],
           ['Cache read', usage.cacheReadTokens], ['Cache write', usage.cacheWriteTokens],
         ].map(([label, count]) => <div key={label}><dt>{label}</dt><dd>{Number(count || 0).toLocaleString()}</dd></div>)}</dl>
-        <p>Snowflake pricing is unavailable. Costs exclude unpriced CoCo usage.</p>
+        <p>{antigravity ? 'Antigravity pricing is unavailable. Costs exclude unpriced Antigravity usage.' : 'Snowflake pricing is unavailable. Costs exclude unpriced CoCo usage.'}</p>
       </details> : null}
     </>
   );

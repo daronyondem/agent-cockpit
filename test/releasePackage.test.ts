@@ -5,7 +5,7 @@ import path from 'path';
 const AdmZip = require('adm-zip');
 
 const repoRoot = process.cwd();
-const { isExcluded, normalizeVersion } = require('../scripts/package-release.js');
+const { isExcluded, normalizeVersion, makeReleasePackage, sha256File } = require('../scripts/package-release.js');
 
 function writeFile(root: string, relPath: string, content = '') {
   const fullPath = path.join(root, relPath);
@@ -107,6 +107,7 @@ describe('release package script', () => {
     expect(fs.existsSync(checksumsPath)).toBe(true);
 
     const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    expect(manifest.nativeHelpers).toBeUndefined();
     expect(manifest).toMatchObject({
       schemaVersion: 1,
       name: 'agent-cockpit',
@@ -220,5 +221,37 @@ describe('release package script', () => {
       'agent-cockpit-v1.2.3/data/state.json',
       'agent-cockpit-v1.2.3/plan.md',
     ]));
+  });
+
+  (process.platform === 'win32' ? test.skip : test)('includes only verified staged native bundle in tar/zip and checksum inventory', () => {
+    const root = makeFixtureRoot(), bundle = fs.mkdtempSync(path.join(os.tmpdir(), 'agy-release-bundle-'));
+    const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'agy-release-assets-'));
+    tmpRoots.push(root, bundle, outDir);
+    const source = 'scripts/antigravity-process-inspector.c'; writeFile(root, source, 'synthetic source');
+    const binary = 'darwin-arm64/antigravity-process-inspector';
+    const bytes = Buffer.alloc(128); bytes.writeUInt32LE(0xfeedfacf); bytes.writeUInt32LE(0x0100000c, 4); bytes.writeUInt32LE(2, 12);
+    fs.mkdirSync(path.join(bundle, 'darwin-arm64')); fs.writeFileSync(path.join(bundle, binary), bytes); fs.chmodSync(path.join(bundle, binary), 0o755);
+    fs.writeFileSync(path.join(bundle, 'manifest.json'), JSON.stringify({ schemaVersion: 1, platform: 'darwin', arch: 'arm64', protocolVersion: 1,
+      path: binary, source, sha256: sha256File(path.join(bundle, binary)), sourceSha256: sha256File(path.join(root, source)), size: bytes.length }));
+    writeFile(bundle, 'private.log', 'must not package');
+    const result = makeReleasePackage({ root, outDir, version: '1.2.3', nativeHelperDir: bundle });
+    expect(result.manifest.nativeHelpers).toHaveLength(1);
+    expect(result.manifest.files).toEqual(expect.arrayContaining([expect.objectContaining({ path: `native/${binary}`, sha256: sha256File(path.join(bundle, binary)) })]));
+    expect(result.manifest.files.some((file: { path: string }) => file.path.endsWith('private.log'))).toBe(false);
+    const zip = new AdmZip(result.zipPath);
+    expect(zip.getEntry(`agent-cockpit-v1.2.3/native/${binary}`)).toBeTruthy();
+    expect(execFileSync('tar', ['-tzf', result.tarballPath], { encoding: 'utf8' })).toContain(`native/${binary}`);
+    for (const format of ['tar', 'zip']) {
+      const extraction = path.join(outDir, format); fs.mkdirSync(extraction);
+      if (format === 'tar') execFileSync('tar', ['-xzf', result.tarballPath, '-C', extraction]);
+      else zip.extractAllTo(extraction, false, true);
+      const app = path.join(extraction, 'agent-cockpit-v1.2.3');
+      const { inspectBundle } = require('../scripts/antigravity-native-bundle');
+      expect(inspectBundle(path.join(app, 'native'), app).sha256).toBe(sha256File(path.join(bundle, binary)));
+      if (process.platform !== 'win32') expect(fs.statSync(path.join(app, 'native', binary)).mode & 0o777).toBe(0o755);
+      expect(fs.readFileSync(path.join(app, source), 'utf8')).toBe('synthetic source');
+    }
+    fs.appendFileSync(path.join(root, source), 'changed');
+    expect(() => makeReleasePackage({ root, outDir, version: '1.2.3', nativeHelperDir: bundle })).toThrow('does not match');
   });
 });

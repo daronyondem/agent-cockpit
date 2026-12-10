@@ -1290,6 +1290,21 @@ export function createMemoryMcpServer({
     byConversation.delete(conversationId);
   }
 
+  function revokeWorkspaceSessions(workspaceHash: string): void {
+    for (const [token, session] of sessions) {
+      if (session.workspaceHash !== workspaceHash) continue;
+      sessions.delete(token);
+      if (byConversation.get(session.conversationId) === token) {
+        byConversation.delete(session.conversationId);
+      }
+    }
+  }
+
+  function revokeAllSessions(): void {
+    sessions.clear();
+    byConversation.clear();
+  }
+
   // ── HTTP router ───────────────────────────────────────────────────────────
 
   const router = express.Router();
@@ -2177,6 +2192,8 @@ export function createMemoryMcpServer({
     router,
     issueMemoryMcpSession,
     revokeMemoryMcpSession,
+    revokeWorkspaceSessions,
+    revokeAllSessions,
     extractMemoryFromSession,
     proposeMemoryConsolidation,
     draftMemoryConsolidation,

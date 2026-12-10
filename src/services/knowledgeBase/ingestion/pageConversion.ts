@@ -64,6 +64,9 @@ export const MAX_LONG_EDGE_PX = 2576;
  * original at `srcPath` is never modified — KB Browser still serves the
  * full-fidelity file for human viewing.
  */
+const MAX_PNG_BYTES = 5 * 1024 * 1024;
+const MAX_PNG_PIXELS = 20_000_000;
+
 export async function ensureAiReadyImage(
   srcPath: string,
   destPath: string,
@@ -76,17 +79,44 @@ export async function ensureAiReadyImage(
     return srcPath;
   }
 
+  let srcSize = 0;
+  if (format === 'png') {
+    try {
+      srcSize = (await fsp.stat(srcPath)).size;
+    } catch {
+      srcSize = 0;
+    }
+  }
+
   const longEdge = Math.max(img.width, img.height);
-  if (longEdge <= MAX_LONG_EDGE_PX && !(format === 'png' && path.extname(srcPath).toLowerCase() !== '.png')) {
+  const needsPngFormat = format === 'png' && (
+    path.extname(srcPath).toLowerCase() !== '.png'
+    || srcSize > MAX_PNG_BYTES
+    || img.width * img.height > MAX_PNG_PIXELS
+  );
+  if (longEdge <= MAX_LONG_EDGE_PX && !needsPngFormat) {
     return srcPath;
   }
 
-  const scale = Math.min(1, MAX_LONG_EDGE_PX / longEdge);
-  const newWidth = Math.max(1, Math.round(img.width * scale));
-  const newHeight = Math.max(1, Math.round(img.height * scale));
-  const canvas = napiCanvas.createCanvas(newWidth, newHeight);
-  canvas.getContext('2d').drawImage(img, 0, 0, newWidth, newHeight);
-  const buffer = canvas.toBuffer('image/png');
+  let scale = Math.min(1, MAX_LONG_EDGE_PX / longEdge);
+  if (format === 'png' && img.width * img.height * scale * scale > MAX_PNG_PIXELS) {
+    scale = Math.min(scale, Math.sqrt(MAX_PNG_PIXELS / (img.width * img.height)));
+  }
+
+  let buffer: Buffer;
+  let attempt = 0;
+  while (true) {
+    const newWidth = Math.max(1, Math.round(img.width * scale));
+    const newHeight = Math.max(1, Math.round(img.height * scale));
+    const canvas = napiCanvas.createCanvas(newWidth, newHeight);
+    canvas.getContext('2d').drawImage(img, 0, 0, newWidth, newHeight);
+    buffer = canvas.toBuffer('image/png');
+    if (format !== 'png' || buffer.byteLength <= MAX_PNG_BYTES || attempt >= 6 || Math.max(newWidth, newHeight) <= 256) {
+      break;
+    }
+    scale *= 0.75;
+    attempt += 1;
+  }
 
   await fsp.mkdir(path.dirname(destPath), { recursive: true });
   await fsp.writeFile(destPath, buffer);

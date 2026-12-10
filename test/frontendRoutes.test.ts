@@ -437,6 +437,7 @@ describe('frontend routes', () => {
     const chatLiveSrc = fs.readFileSync(path.join(ROOT, 'web/AgentCockpitWeb/src/chat/chatLive.jsx'), 'utf8');
     const mobileAppSrc = fs.readFileSync(path.join(ROOT, 'mobile/AgentCockpitPWA/src/App.tsx'), 'utf8');
     const mobileModelSrc = fs.readFileSync(path.join(ROOT, 'mobile/AgentCockpitPWA/src/appModel.ts'), 'utf8');
+    const mobileSelectionSrc = fs.readFileSync(path.join(ROOT, 'mobile/AgentCockpitPWA/src/useRunSelection.ts'), 'utf8');
     const mobileApiSrc = fs.readFileSync(path.join(ROOT, 'mobile/AgentCockpitPWA/src/api.ts'), 'utf8');
 
     expect(storeSrc).toContain('composerCliProfileId: freshSession ? (data.cliProfileId || null) : next.composerCliProfileId');
@@ -446,8 +447,9 @@ describe('frontend routes', () => {
     expect(chatLiveSrc).toContain('const success = await StreamStore.reset(convId, resetProfile ? {');
     expect(mobileApiSrc).toContain('async resetConversation(conversationID: string, input: ResetConversationRequest = {})');
     expect(mobileModelSrc).toContain('function chooseResetProfileRepair');
-    expect(mobileAppSrc).toContain('const storedProfileMissing = !!conversation.cliProfileId');
-    expect(mobileAppSrc).toContain('chooseResetProfileRepair(availableProfiles, conversation, selectedCliProfileId)');
+    expect(mobileAppSrc).toContain('resolveRunResetSelection(');
+    expect(mobileSelectionSrc).toContain('const storedProfileMissing = !!conversation.cliProfileId');
+    expect(mobileSelectionSrc).toContain('chooseResetProfileRepair(availableProfiles, conversation, selectedCliProfileId)');
     expect(mobileAppSrc).toContain('const response = await clientRef.current.resetConversation(conversation.id, resetProfile ? {');
   });
 

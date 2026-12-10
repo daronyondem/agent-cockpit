@@ -1,4 +1,4 @@
-import { backendIdForProfile as workspaceBackendIdForProfile, backendForProfile as workspaceBackendForProfile, modelsForProfile as workspaceModelsForProfile, modelDisplayLabel, defaultModelId as workspaceDefaultModelId, effortLevelsForProfile as workspaceEffortLevelsForProfile, defaultEffortFor as workspaceDefaultEffort } from './profileCatalog.js';
+import { backendIdForProfile as workspaceBackendIdForProfile, backendForProfile as workspaceBackendForProfile, modelsForProfile as workspaceModelsForProfile, modelDisplayLabel, defaultModelId as workspaceDefaultModelId, effortLevelsForProfile as workspaceEffortLevelsForProfile, defaultEffortFor as workspaceDefaultEffort, profileModelCatalogKey } from './profileCatalog.js';
 import { processorProfileForSetting as workspaceProfileForSetting } from './screens/processorProfiles';
 import React from 'react';
 import { marked } from 'marked';
@@ -2685,8 +2685,14 @@ function WorkspaceContextTab({
 
   const models = selectedProfile ? workspaceModelsForProfile(backends, profileBackends, selectedProfile) : [];
   const modelId = (mode === 'override' ? ctx.cliModel : globalContext.cliModel) || workspaceDefaultModelId(models) || '';
+  React.useEffect(() => {
+    if (selectedProfile?.harness === 'antigravity' && modelId && loadProfileBackend) {
+      loadProfileBackend(selectedProfileId, profileModelCatalogKey(selectedProfileId, modelId), false, modelId);
+    }
+  }, [selectedProfile?.harness, selectedProfileId, modelId, loadProfileBackend]);
   const efforts = selectedProfile ? workspaceEffortLevelsForProfile(backends, profileBackends, selectedProfile, modelId) : [];
-  const effort = (mode === 'override' ? ctx.cliEffort : globalContext.cliEffort) || workspaceDefaultEffort(efforts) || '';
+  const effort = (mode === 'override' ? ctx.cliEffort : globalContext.cliEffort)
+    || (selectedProfile?.harness === 'antigravity' ? '' : workspaceDefaultEffort(efforts)) || '';
   const runs = workspaceContextRunsFromState(state);
   const latestScanRun = runs.find(isWorkspaceContextScanRun) || null;
   const latestMaintenanceRun = runs.find(isWorkspaceContextMaintenanceRun) || null;
@@ -2766,7 +2772,8 @@ function WorkspaceContextTab({
       const m = workspaceModelsForProfile(backends, profileBackends, selectedProfile);
       const newModel = workspaceDefaultModelId(m);
       const e = workspaceEffortLevelsForProfile(backends, profileBackends, selectedProfile, newModel);
-      onPatch({ processorMode: 'override', cliProfileId: selectedProfile.id, cliBackend: workspaceBackendIdForProfile(selectedProfile), cliModel: newModel, cliEffort: workspaceDefaultEffort(e) });
+      onPatch({ processorMode: 'override', cliProfileId: selectedProfile.id, cliBackend: workspaceBackendIdForProfile(selectedProfile), cliModel: newModel,
+        cliEffort: selectedProfile.harness === 'antigravity' ? undefined : workspaceDefaultEffort(e) });
     } else {
       onPatch({ processorMode: 'override', cliProfileId: globalContext.cliProfileId, cliBackend: globalContext.cliBackend,
         cliModel: globalContext.cliModel, cliEffort: globalContext.cliEffort });
@@ -2779,12 +2786,13 @@ function WorkspaceContextTab({
     const m = workspaceModelsForProfile(backends, profileBackends, profile);
     const newModel = workspaceDefaultModelId(m);
     const e = workspaceEffortLevelsForProfile(backends, profileBackends, profile, newModel);
-    onPatch({ processorMode: 'override', cliProfileId: profile.id, cliBackend: workspaceBackendIdForProfile(profile), cliModel: newModel, cliEffort: workspaceDefaultEffort(e) });
+    onPatch({ processorMode: 'override', cliProfileId: profile.id, cliBackend: workspaceBackendIdForProfile(profile), cliModel: newModel,
+      cliEffort: profile.harness === 'antigravity' ? undefined : workspaceDefaultEffort(e) });
   }
 
   function onModelChange(v){
     const e = selectedProfile ? workspaceEffortLevelsForProfile(backends, profileBackends, selectedProfile, v) : [];
-    onPatch({ cliModel: v, cliEffort: workspaceDefaultEffort(e) });
+    onPatch({ cliModel: v, cliEffort: selectedProfile?.harness === 'antigravity' ? ctx.cliEffort : workspaceDefaultEffort(e) });
   }
 
   function onScanInterval(v){

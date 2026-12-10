@@ -1,8 +1,8 @@
 import type { CliCommunicationProtocol, CliHarness, CliProfile, Settings } from '../types';
-import { hasRequiredCliProfileConfig } from '../contracts/cliProfiles';
+import { ANTIGRAVITY_UNAVAILABLE_REASON, hasRequiredCliProfileConfig, isCliProfileAutomaticDefaultEligible, isCliProfileRuntimeImplemented } from '../contracts/cliProfiles';
 export { hasRequiredCliProfileConfig } from '../contracts/cliProfiles';
 
-export const SUPPORTED_CLI_HARNESSES: CliHarness[] = ['claude-code', 'kiro', 'codex', 'opencode', 'grok-build', 'cortex-code', 'copilot'];
+export const SUPPORTED_CLI_HARNESSES: CliHarness[] = ['claude-code', 'kiro', 'codex', 'opencode', 'grok-build', 'cortex-code', 'copilot', 'antigravity'];
 export const CLAUDE_CODE_INTERACTIVE_BACKEND_ID = 'claude-code-interactive';
 export const CLAUDE_CODE_STANDARD_PROTOCOL: CliCommunicationProtocol = 'standard';
 export const CLAUDE_CODE_INTERACTIVE_PROTOCOL: CliCommunicationProtocol = 'interactive';
@@ -17,6 +17,7 @@ const HARNESS_LABELS: Record<CliHarness, string> = {
   'grok-build': 'Grok Build',
   'cortex-code': 'Cortex Code (CoCo)',
   copilot: 'GitHub Copilot',
+  antigravity: 'Google Antigravity',
 };
 
 export function isCliHarness(value: string | undefined | null): value is CliHarness {
@@ -106,8 +107,13 @@ export function resolveCliProfileRuntime(
     if (profile.disabled) {
       return { error: `CLI profile is disabled: ${profile.name}` };
     }
+    if (!isCliProfileRuntimeImplemented(profile)) {
+      return { error: ANTIGRAVITY_UNAVAILABLE_REASON };
+    }
     if (!hasRequiredCliProfileConfig(profile)) {
-      return { error: 'Cortex Code requires a CLI Profile with a valid named Snowflake connection.' };
+      return { error: profile.harness === 'antigravity'
+        ? 'Google Antigravity local chat requires shared terminal auth without configDir, HOME or GEMINI environment overrides.'
+        : 'Cortex Code requires a CLI Profile with a valid named Snowflake connection.' };
     }
     const legacyDefaultBackend = !fallbackBackend
       && requestedProfileId === settings.defaultCliProfileId
@@ -128,6 +134,9 @@ export function resolveCliProfileRuntime(
     ? settings.cliProfiles?.find((candidate) => candidate.id === fallbackProfileId && !candidate.disabled)
     : undefined;
   const backendId = fallbackBackend || settings.defaultBackend;
+  if (!isCliProfileRuntimeImplemented({ harness: backendId })) {
+    return { error: ANTIGRAVITY_UNAVAILABLE_REASON };
+  }
   if (!backendId) {
     return {
       error: 'CLI profile is required. Configure a Default CLI profile in Global Settings before starting CLI-powered work.',
@@ -135,6 +144,9 @@ export function resolveCliProfileRuntime(
   }
   if (backendId === 'cortex-code' && (!fallbackProfile || !hasRequiredCliProfileConfig(fallbackProfile))) {
     return { error: 'Cortex Code requires a CLI Profile with a valid named Snowflake connection.' };
+  }
+  if (backendId === 'antigravity' && fallbackProfile && !hasRequiredCliProfileConfig(fallbackProfile)) {
+    return { error: 'Google Antigravity local chat requires shared terminal auth without configDir, HOME or GEMINI environment overrides.' };
   }
   return {
     runtime: {
@@ -168,7 +180,7 @@ export function ensureServerConfiguredCliProfiles(
   if (!defaultCliProfileId && defaultHarness) {
     const candidateId = serverConfiguredCliProfileId(defaultHarness);
     const candidate = profiles.find((profile) => profile.id === candidateId && !profile.disabled);
-    if (candidate && hasRequiredCliProfileConfig(candidate)) {
+    if (candidate && hasRequiredCliProfileConfig(candidate) && isCliProfileAutomaticDefaultEligible(candidate)) {
       defaultCliProfileId = candidateId;
       changed = true;
     }

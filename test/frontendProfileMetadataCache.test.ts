@@ -1,7 +1,7 @@
 import type { BackendMetadata } from '../src/contracts/responses';
 
 type Client = {
-  getCliProfileMetadata(id: string): Promise<BackendMetadata>;
+  getCliProfileMetadata(id: string, model?: string): Promise<BackendMetadata>;
   settings: {
     testCliProfile(id: string): Promise<unknown>;
     getCliProfileAuthJob(id: string): Promise<unknown>;
@@ -16,7 +16,7 @@ describe('browser profile metadata cache', () => {
   const response = (body: unknown, status = 200) => ({ ok: status < 400, status, json: async () => body });
   beforeEach(() => {
     originalWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
-    Object.defineProperty(globalThis, 'window', { configurable: true, value: { location: { href: 'https://cockpit.test/v2/' } } });
+    Object.defineProperty(globalThis, 'window', { configurable: true, value: { location: { href: 'https://cockpit.test/v2/' }, dispatchEvent: jest.fn() } });
     fetcher = jest.fn(async (url: string) => response(url.endsWith('csrf-token') ? { csrfToken: 'fixture' }
       : { backend: { id: 'copilot', label: url, models: [] } }));
     globalThis.fetch = fetcher;
@@ -28,7 +28,7 @@ describe('browser profile metadata cache', () => {
     else Reflect.deleteProperty(globalThis, 'window');
     jest.restoreAllMocks();
   });
-  const metadataCalls = () => fetcher.mock.calls.filter(([url]: [string]) => url.endsWith('/metadata')).length;
+  const metadataCalls = () => fetcher.mock.calls.filter(([url]: [string]) => new URL(url).pathname.endsWith('/metadata')).length;
 
   test('coalesces simultaneous profile reads, retains fresh data and refreshes after expiry', async () => {
     const now = jest.spyOn(Date, 'now').mockReturnValue(1000);
@@ -49,6 +49,20 @@ describe('browser profile metadata cache', () => {
     expect(metadataCalls()).toBe(2);
   });
 
+  test('coalesces profile/model tuples without mixing baseline or other model catalogs and transports opaque IDs intact', async () => {
+    const opaque = 'openrouter/model + ?#&="quoted"';
+    const [baseline, model, duplicate, other] = await Promise.all([
+      api.getCliProfileMetadata('a'), api.getCliProfileMetadata('a', opaque),
+      api.getCliProfileMetadata('a', opaque), api.getCliProfileMetadata('a', 'other'),
+    ]);
+    expect(model).toEqual(duplicate); expect(model).not.toEqual(baseline); expect(other).not.toEqual(model);
+    expect(new URL(model.label).searchParams.get('model')).toBe(opaque);
+    expect(new URL(baseline.label).searchParams.has('model')).toBe(false);
+    expect(await api.getCliProfileMetadata('a', opaque)).toEqual(model);
+    expect(await api.getCliProfileMetadata('a')).toEqual(baseline);
+    expect(metadataCalls()).toBe(3);
+  });
+
   test('a profile test without settings invalidates cached and pending data; old replies cannot repopulate it', async () => {
     await api.getCliProfileMetadata('warm');
     let finish!: (value: unknown) => void;
@@ -57,6 +71,7 @@ describe('browser profile metadata cache', () => {
     // chatFetch has a token and starts the metadata request immediately.
     fetcher.mockImplementationOnce(async () => response({ result: { authenticated: true } }));
     await api.settings.testCliProfile('a');
+    expect(window.dispatchEvent).toHaveBeenCalledWith(expect.objectContaining({ type: 'agent-cockpit-profile-metadata-invalidated' }));
     fetcher.mockImplementationOnce(async () => response({ backend: { id: 'copilot', label: 'new account', models: [] } }));
     const latest = await api.getCliProfileMetadata('a');
     finish(response({ backend: { id: 'copilot', label: 'old account', models: [] } }));

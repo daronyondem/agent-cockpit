@@ -919,10 +919,12 @@ export class KbDigestionService {
       parsedWithSources.push(
         ...chunkParsed.map((entry) => ({ entry, sources: [chunkSource] })),
       );
-      if (gleanOutput.trim()) {
+      if (gleanOutput.trim() && gleanOutput.trim() !== 'NO_ADDITIONAL_ENTRIES') {
         try {
+          const additional = parseEntries(gleanOutput);
+          if (additional.length === 0) throw new DigestParseError('Gleaning returned neither additional entries nor NO_ADDITIONAL_ENTRIES.');
           parsedWithSources.push(
-            ...parseEntries(gleanOutput).map((entry) => ({ entry, sources: [chunkSource] })),
+            ...additional.map((entry) => ({ entry, sources: [chunkSource] })),
           );
         } catch (err: unknown) {
           this._recordChunkStopped(hash, rawId, chunk);
@@ -1490,7 +1492,7 @@ export function buildGleaningPrompt(): string {
     'Review the source range and the entries you just extracted.',
     'Identify important entities, relationships, concepts, or facts that were missed or under-represented.',
     'Return only additional entries in the exact same frontmatter + Markdown format.',
-    'If nothing important was missed, return no entries.',
+    'If nothing important was missed, return exactly NO_ADDITIONAL_ENTRIES with no other text.',
     '',
     'Do not repeat entries you already extracted.',
   ].join('\n');

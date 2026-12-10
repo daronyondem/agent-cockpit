@@ -1,5 +1,6 @@
 import type { Request, Response } from '../../types';
 import type { ChatService } from '../../services/chatService';
+import { isCliProfileRuntimeImplemented } from '../../contracts/cliProfiles';
 
 type Conversation = NonNullable<Awaited<ReturnType<ChatService['getConversation']>>>;
 
@@ -29,7 +30,7 @@ export async function conversationHasMissingCliProfile(
   chatService: ChatService,
   conv: Conversation,
 ): Promise<boolean> {
-  if (!conv.cliProfileId) return false;
+  if (!conv.cliProfileId) return !isCliProfileRuntimeImplemented({ harness: conv.backend });
   try {
     await chatService.resolveCliProfileRuntime(conv.cliProfileId, conv.backend);
     return false;

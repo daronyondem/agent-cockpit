@@ -19,7 +19,7 @@ describe('release workflow', () => {
     expect(source).toContain('runs-on: ubuntu-latest');
     expect(source).toContain('fetch-depth: 0');
     expect(source).toContain('smoke_only:');
-    expect(source).toContain('needs: [windows-smoke, linux-smoke]');
+    expect(source).toContain('needs: [windows-smoke, linux-smoke, macos-native-helper]');
     expect(source).toContain('if: ${{ !inputs.smoke_only }}');
     expect(source).toContain('test/updateService.test.ts -t Windows');
     expect(source).toContain('Parse Windows installer');
@@ -79,11 +79,24 @@ describe('release workflow', () => {
     const releaseJob = source.slice(indexOfOrThrow(source, '\n  release:\n'));
     const tests = indexOfOrThrow(releaseJob, '- run: npm test\n');
     const rebuild = indexOfOrThrow(releaseJob, '- name: Rebuild release assets after tests');
-    const packageStep = indexOfOrThrow(releaseJob, '- name: Package release\n');
+    const packageStep = indexOfOrThrow(releaseJob, '- name: Package release with verified native helper\n');
     expect(tests).toBeLessThan(rebuild);
     expect(rebuild).toBeLessThan(packageStep);
     const finalBuild = releaseJob.slice(rebuild, packageStep);
     expect(indexOfOrThrow(finalBuild, 'npm run web:build')).toBeLessThan(indexOfOrThrow(finalBuild, 'npm run web:budget'));
     expect(finalBuild).toContain('npm run mobile:build');
+  });
+
+  test('builds on native arm64 runner and restores transferred executable mode before opt-in packaging', () => {
+    const helperJob = source.slice(indexOfOrThrow(source, '\n  macos-native-helper:\n'), indexOfOrThrow(source, '\n  windows-smoke:\n'));
+    expect(helperJob).toContain('runs-on: macos-15'); expect(helperJob).toContain('actions/upload-artifact@v7');
+    expect(helperJob).toContain('npm run native:antigravity:build'); expect(helperJob).toContain('name: antigravity-native');
+    const release = source.slice(indexOfOrThrow(source, '\n  release:\n'));
+    expect(release).toContain('actions/download-artifact@v7');
+    const download = indexOfOrThrow(release, '- name: Download verified native helper bundle');
+    const chmod = indexOfOrThrow(release, 'chmod 755 "$RUNNER_TEMP/antigravity-native/darwin-arm64/antigravity-process-inspector"');
+    const packageCommand = indexOfOrThrow(release, 'npm run release:package');
+    expect(download).toBeLessThan(chmod); expect(chmod).toBeLessThan(packageCommand);
+    expect(release).toContain('--native-helper-dir "$RUNNER_TEMP/antigravity-native"');
   });
 });

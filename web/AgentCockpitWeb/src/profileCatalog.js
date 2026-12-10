@@ -10,7 +10,7 @@ export function backendForProfile(backends, profileBackends, profile){
   const id = backendIdForProfile(profile);
   const scoped = profileBackends && profileBackends[profile.id];
   return (scoped && scoped.id === id ? scoped : null)
-    || (backends || []).find(b => b.id === id)
+    || (id === 'antigravity' ? null : (backends || []).find(b => b.id === id))
     || null;
 }
 
@@ -32,8 +32,15 @@ export function defaultModelId(models){
   return def ? def.id : models[0].id;
 }
 
+export function profileModelCatalogKey(profileId, modelId){
+  return JSON.stringify([profileId, modelId || null]);
+}
+
 export function effortLevelsForProfile(backends, profileBackends, profile, modelId){
-  const models = modelsForProfile(backends, profileBackends, profile);
+  const key = profileModelCatalogKey(profile?.id, modelId);
+  const scoped = profile?.harness === 'antigravity' && profileBackends && Object.hasOwn(profileBackends, key);
+  const backend = scoped ? profileBackends[key] : backendForProfile(backends, profileBackends, profile);
+  const models = backend && backend.id === backendIdForProfile(profile) && Array.isArray(backend.models) ? backend.models : [];
   const m = models.find(x => x.id === modelId);
   if (!m || !Array.isArray(m.supportedEffortLevels)) return [];
   return m.supportedEffortLevels;

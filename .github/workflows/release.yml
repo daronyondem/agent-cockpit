@@ -24,6 +24,25 @@ on:
         type: boolean
 
 jobs:
+  macos-native-helper:
+    runs-on: macos-15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.source_ref }}
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: Build macOS arm64 process helper
+        run: npm run native:antigravity:build -- --out-dir "$RUNNER_TEMP/antigravity-native"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: antigravity-native
+          path: ${{ runner.temp }}/antigravity-native/
+          if-no-files-found: error
+
   windows-smoke:
     runs-on: windows-latest
     permissions:
@@ -188,7 +207,7 @@ jobs:
           NODE
 
   release:
-    needs: [windows-smoke, linux-smoke]
+    needs: [windows-smoke, linux-smoke, macos-native-helper]
     if: ${{ !inputs.smoke_only }}
     runs-on: ubuntu-latest
     permissions:
@@ -246,13 +265,21 @@ jobs:
           npm run web:budget
           npm run mobile:build
 
-      - name: Package release
+      - name: Download verified native helper bundle
+        uses: actions/download-artifact@v7
+        with:
+          name: antigravity-native
+          path: ${{ runner.temp }}/antigravity-native
+
+      - name: Package release with verified native helper
         run: |
+          chmod 755 "$RUNNER_TEMP/antigravity-native/darwin-arm64/antigravity-process-inspector"
           npm run release:package -- \
             --version "${{ steps.release.outputs.version }}" \
             --source-ref "${{ inputs.source_ref }}" \
             --commit "${{ steps.release.outputs.commit }}" \
-            --out-dir dist/release
+            --out-dir dist/release \
+            --native-helper-dir "$RUNNER_TEMP/antigravity-native"
 
       - name: Render release notes
         run: |

@@ -22,6 +22,45 @@ folder ([ADR-0082](adr/0082-add-workspace-context-references-and-assets.md)).
 
 ## Mental Model
 
+### Antigravity A36 execution boundary
+
+Explicit reviewed Antigravity tool-enabled processors use the existing Context
+profile/model/effort selection, workspace cwd and run-owned AbortSignal. Context
+does not create another harness/runtime path or enable strict zero-tool Memory.
+`stopWorkspace` is a cancellation acknowledgement and persisted stopping outcome;
+the active `processWorkspace` promise/native owner establishes awaited cleanup.
+Keep the workspace reserved until that promise settles and verify native process
+absence independently in acceptance fixtures. Owned cleanup failures use the
+generic `BackendCleanupError` boundary: an aborted Context run must record failed
+with error text and propagate the failure, not disguise unproved drain as ordinary
+stopped success. Antigravity keeps its native admission barrier after failed
+cleanup. Other providers can use that same typed boundary without Context
+importing their implementation.
+
+Zero-source scans use the same cancellation/error handling as processor runs.
+The visibility wait checks cancellation even when its configured duration is
+zero, removes its abort listener on settlement, and cannot advance successful
+scan cadence after observed cancellation. Existing direct context edits are not
+rolled back on failure. Only validated planned accepted Memory filenames can be
+consumed; failed/stopped/invalid-action runs retain unaccepted inbox entries.
+Actual Antigravity Context acceptance remains separate from processor/KB evidence.
+Final error persistence seals the run before asynchronous state writes and waits
+for an already-published Stop record. A later Stop can still acknowledge abort but
+cannot publish a competing stopped record over the final cleanup-failure state.
+Completion checks cancellation after awaited state/report writes and restores the
+pre-run completion cursors on abort. Accepted Memory deletion checks cancellation
+before each deletion and emits actual already-deleted files silently; an in-flight
+deletion is not rolled back, but remaining accepted entries stay retained.
+Actual Antigravity native A36 receipt `ag-context-sC6J8X` passes six prompts on
+reviewed macOSarm64 agy1.5.9 with shared terminal login and explicit Gemini/high.
+It verifies actual source reads/context writes, service-owned accepted active
+Memory consumption, native Memory/reference reads, inactive retention, exact
+reference/assets, scheduler cadence/retention, Stop acknowledgement plus processing
+drain/observed process absence, stopped inbox retention and explicit fresh work.
+Deterministic integration separately covers low-to-high selection, malformed action
+blocks, failed cleanup arbitration, late-report cancellation and partial-inflight
+Memory deletion. Native Stop is postdispatch, not executing-tool interruption.
+
 Workspace Context answers:
 
 - What does this workspace already know?

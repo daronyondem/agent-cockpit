@@ -1076,7 +1076,7 @@ Audits are append-only review records. They do not change `snapshot.json` direct
     paths: string[]        // workspace-relative files detected for that source
   }],
   harnesses: [{
-    harness: 'codex' | 'claude-code' | 'kiro' | 'opencode' | 'grok-build' | 'cortex-code' | 'copilot',
+    harness: 'codex' | 'claude-code' | 'kiro' | 'opencode' | 'grok-build' | 'cortex-code' | 'copilot' | 'antigravity',
     label: string,
     sourceId: 'agents' | 'claude' | 'kiro',
     expectedPath: string,
@@ -1686,7 +1686,7 @@ type CliInstallMethod = 'npm-global' | 'self-update' | 'unknown' | 'missing';
 
 interface CliUpdateStatus {
   id: string;
-  harness: 'claude-code' | 'codex' | 'kiro' | 'opencode' | 'grok-build' | 'cortex-code' | 'copilot';
+  harness: 'claude-code' | 'codex' | 'kiro' | 'opencode' | 'grok-build' | 'cortex-code' | 'copilot' | 'antigravity';
   label: string;
   command: string;
   resolvedPath: string | null;
@@ -1724,6 +1724,14 @@ interface CliUpdatesResponse {
 ```
 
 ## Settings (`data/chat/settings.json`)
+
+Antigravity foundations recognize `CliProfile.harness:'antigravity'` in server and
+browser-safe profile types. Existing profile metadata and explicit processor IDs
+are preserved, but there is no registered runtime or structured Antigravity auth
+configuration. These profiles never become automatic defaults. An explicit
+enabled saved default/model/effort is retained unavailable rather than silently
+replaced. Legacy vendor identity migrates normally; unrelated Claude protocol/
+provider fields are stripped. See [the complete foundation policy](spec-antigravity.md).
 
 Cortex Code profile foundations add `harness:'cortex-code'` and optional
 `cortexCode:{connection:string}`. Omitted configuration is a retained setup

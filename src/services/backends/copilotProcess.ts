@@ -135,7 +135,7 @@ export class CopilotProcessScope {
       ? ['eww', '-U', String(process.getuid!()), '-o', 'pid=,ppid=,pgid=,lstart=,command=']
       : ['-axo', 'pid=,ppid=,pgid=,lstart='];
     this.scanning = new Promise<Identity[]>(resolve => {
-      execFile('ps', args, { timeout: 500, maxBuffer: 8 * 1024 * 1024, env: { ...process.env, LC_ALL: 'C' } }, (err, stdout) => {
+      execFile('ps', args, { timeout: 500, maxBuffer: inspectOwnership ? 32 * 1024 * 1024 : 8 * 1024 * 1024, env: { ...process.env, LC_ALL: 'C' } }, (err, stdout) => {
         if (err) {
           log.warn('Cannot enumerate Copilot descendants', { error: err.message });
           // Each POSIX spawn owns a detached group, including npm's native child.

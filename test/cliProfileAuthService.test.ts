@@ -5,12 +5,16 @@ import os from 'os';
 import path from 'path';
 import { CliProfileAuthService, redactCliAuthText, type CliAuthJobSnapshot } from '../src/services/cliProfileAuthService';
 import { probeCopilotProfile } from '../src/services/backends/copilotProfileStatus';
+import { checkAntigravityProfile } from '../src/services/backends/antigravity';
 import type { CliProfile, Settings } from '../src/types';
 import type { CortexAuth } from '../src/services/cortexAuth';
+import { AntigravityAdmission } from '../src/services/backends/antigravityAdmission';
 
 jest.mock('../src/services/backends/copilotProfileStatus', () => ({
   ...jest.requireActual('../src/services/backends/copilotProfileStatus'), probeCopilotProfile: jest.fn(),
 }));
+
+jest.mock('../src/services/backends/antigravity', () => ({ checkAntigravityProfile: jest.fn() }));
 
 class FakeChild extends EventEmitter {
   stdout = new EventEmitter();
@@ -191,6 +195,119 @@ describe('CliProfileAuthService', () => {
   });
 
   describe('checkProfile', () => {
+    test('Antigravity checks bypass generic commands and auth defaults for both shared modes', async () => {
+      const spawn = createSpawn(() => {});
+      const service = makeService(spawn);
+      for (const authMode of ['account', 'server-configured'] as const) {
+        const profile = makeProfile({ harness: 'antigravity', authMode, command: '/fixture/agy' });
+        const settings = makeSettings([profile]);
+        const defaults = service.profileWithAuthDefaults(settings, profile.id);
+        expect(defaults).toEqual({ settings, profile, changed: false });
+        expect(defaults.profile).toBe(profile); expect(defaults.settings).toBe(settings);
+        const checked = { profileId: profile.id, harness: profile.harness, command: '/fixture/agy',
+          available: true, authenticated: false, status: 'not-authenticated' as const, output: 'Existing login required.' };
+        jest.mocked(checkAntigravityProfile).mockResolvedValueOnce(checked);
+        expect(await service.checkProfile(profile)).toEqual(checked);
+        await expect(service.startAuth(profile)).rejects.toThrow('Use existing terminal agy login; guided login is not supported.');
+      }
+      expect(spawn).not.toHaveBeenCalled(); expect(fs.readdirSync(tmpDir)).toEqual([]);
+      await service.shutdown();
+    });
+
+    test('shutdown aborts every Antigravity check and awaits independent cleanup plus Cortex', async () => {
+      const signals: AbortSignal[] = [];
+      const releases: Array<() => void> = [];
+      jest.mocked(checkAntigravityProfile).mockImplementation((profile, signal) => new Promise(resolve => {
+        signals.push(signal!);
+        releases.push(() => resolve({ profileId: profile.id, harness: profile.harness, command: 'agy',
+          available: true, authenticated: null, status: 'error', output: '', error: 'Cancelled after drain.' }));
+      }));
+      let releaseCortex!: () => void;
+      const cortexAuth = { shutdown: jest.fn(), drain: jest.fn(() => new Promise<void>(resolve => { releaseCortex = resolve; })) };
+      const spawn = createSpawn(() => {});
+      const service = makeService(spawn, { cortexAuth: cortexAuth as unknown as CortexAuth });
+      const checks = [service.checkProfile(makeProfile({ harness: 'antigravity' })),
+        service.checkProfile(makeProfile({ id: 'another', harness: 'antigravity' }))];
+      await Promise.resolve(); expect(signals).toHaveLength(2);
+      let stopped = false;
+      const ending = service.shutdown().then(() => { stopped = true; });
+      expect(signals.every(signal => signal.aborted)).toBe(true);
+      releases[0](); await checks[0]; expect(stopped).toBe(false);
+      releases[1](); await checks[1]; expect(stopped).toBe(false);
+      releaseCortex(); await ending; expect(stopped).toBe(true);
+      const calls = jest.mocked(checkAntigravityProfile).mock.calls.length;
+      expect(await service.checkProfile(makeProfile({ harness: 'antigravity' })))
+        .toMatchObject({ status: 'error', error: expect.stringContaining('shutting down') });
+      expect(checkAntigravityProfile).toHaveBeenCalledTimes(calls); expect(spawn).not.toHaveBeenCalled();
+    });
+
+    test('late Antigravity verification after shutdown cannot report authenticated success', async () => {
+      let release!: () => void;
+      jest.mocked(checkAntigravityProfile).mockImplementationOnce(profile => new Promise(resolve => {
+        release = () => resolve({ profileId: profile.id, harness: profile.harness, command: 'agy',
+          available: true, authenticated: true, status: 'ok', output: 'Verified.' });
+      }));
+      const service = makeService();
+      const checking = service.checkProfile(makeProfile({ harness: 'antigravity' }));
+      await Promise.resolve();
+      const ending = service.shutdown();
+      release();
+      expect(await checking).toMatchObject({ authenticated: null, status: 'error', error: expect.stringContaining('cancelled') });
+      await ending;
+    });
+
+    test('shutdown before deferred Antigravity start prevents native work', async () => {
+      const service = makeService();
+      const calls = jest.mocked(checkAntigravityProfile).mock.calls.length;
+      const checking = service.checkProfile(makeProfile({ harness: 'antigravity' }));
+      await service.shutdown();
+      expect(await checking).toMatchObject({ status: 'error', error: expect.stringContaining('shutting down') });
+      expect(checkAntigravityProfile).toHaveBeenCalledTimes(calls);
+    });
+
+    test('Antigravity cleanup rejection uses fixed browser text but is retained by shutdown and admission', async () => {
+      jest.mocked(checkAntigravityProfile).mockRejectedValueOnce(new Error('Cleanup failed; Bearer fixture-secret'));
+      const service = makeService();
+      const profile = makeProfile({ harness: 'antigravity' });
+      expect(await service.checkProfile(profile)).toMatchObject({ status: 'error', authenticated: null,
+        antigravity: { reason: 'cleanup-failed' }, error: 'Antigravity saved-auth cleanup failed; restart the server before another check.' });
+      const calls = jest.mocked(checkAntigravityProfile).mock.calls.length;
+      expect(await service.checkProfile(profile)).toMatchObject({ status: 'error', error: expect.stringContaining('cleanup failed') });
+      expect(checkAntigravityProfile).toHaveBeenCalledTimes(calls);
+      await expect(service.shutdown()).rejects.toThrow('Cleanup failed');
+    });
+
+    test('Antigravity failure does not prevent shutdown from draining other owners', async () => {
+      let rejectCheck!: (error: Error) => void;
+      jest.mocked(checkAntigravityProfile).mockImplementationOnce(() => new Promise((_resolve, reject) => { rejectCheck = reject; }));
+      let releaseCortex!: () => void;
+      const cortexAuth = { shutdown: jest.fn(), drain: jest.fn(() => new Promise<void>(resolve => { releaseCortex = resolve; })) };
+      const service = makeService(undefined, { cortexAuth: cortexAuth as unknown as CortexAuth });
+      const checking = service.checkProfile(makeProfile({ harness: 'antigravity' }));
+      await Promise.resolve();
+      let settled = false;
+      const ending = service.shutdown().then(() => { settled = true; }, error => { settled = true; return error; });
+      rejectCheck(new Error('Antigravity drain failed')); await checking; expect(settled).toBe(false);
+      releaseCortex(); expect(await ending).toEqual(new Error('Antigravity drain failed'));
+      expect(cortexAuth.shutdown).toHaveBeenCalledTimes(1);
+    });
+
+    test('Antigravity login cleanup failure closes the shared adapter admission authority', async () => {
+      const admission = new AntigravityAdmission(), service = makeService(undefined, { antigravityAdmission: () => admission });
+      jest.mocked(checkAntigravityProfile).mockRejectedValueOnce(new Error('private cleanup'));
+      expect(await service.checkProfile(makeProfile({ harness: 'antigravity' }))).toMatchObject({ antigravity: { reason: 'cleanup-failed' } });
+      expect(() => admission.assert()).toThrow('native cleanup failed');
+      await expect(service.shutdown()).rejects.toThrow('private cleanup');
+    });
+
+    test('Antigravity adapter failure blocks Check login before native work without inventing auth evidence', async () => {
+      const admission = new AntigravityAdmission(); admission.fail();
+      const service = makeService(undefined, { antigravityAdmission: () => admission });
+      const calls = jest.mocked(checkAntigravityProfile).mock.calls.length;
+      expect(await service.checkProfile(makeProfile({ harness: 'antigravity' }))).toMatchObject({ authenticated: null, antigravity: { reason: 'cleanup-failed' } });
+      expect(checkAntigravityProfile).toHaveBeenCalledTimes(calls); await service.shutdown();
+    });
+
     test('checks Copilot installation and native account status separately', async () => {
       const spawn = createSpawn(call => closeSoon(call, { stdout: 'GitHub Copilot CLI 1.0.103-0' }));
       const service = makeService(spawn);

@@ -725,6 +725,416 @@ and platforms stay gated. Titles/summaries retain fallback. This C35 proof
 supersedes earlier strict-Memory deferrals only in the exact scope documented in
 [the C35 report](docs/research/cortex-code-restricted-processors.md).
 
+# Google Antigravity Compatibility
+
+Approved local chat now registers `AntigravityAdapter` for standalone macOS arm64
+`agy` builds (`1.5.9` baseline, verified across live `1.5.9 -> 1.5.28` self-updates)
+and shared terminal login. No VM/nofork/second CLI installation or credential copying. Historical foundation-only rules below
+record earlier gates; local tracked-process cleanup is explicitly not universal
+containment. Retain escape controls and cleanup-failure admission barriers.
+Native owner/factory belongs in `antigravityNativeRuntime.ts`, turn orchestration
+in `antigravityTurn.ts` and facade in `antigravity.ts`; production never imports
+another harness or probe. Prepare prebuilt `native/` helper during development/
+release build, never compile at startup. Pin before launch, capture root before
+initialize, seal session/config synchronously and use runtime.configure for
+intentional mutation. Unknown interactions retire owner, no replay/replacement.
+Stop HTTP/runtime share one drain before terminal/finalization; duplicate Stop
+waits it and transport cleanup failures must not become ordinary cancellation.
+Native close snapshots observed ownership before root exit/reparenting, sends
+identity-checked SIGSTOP parent-first and verifies stopped metadata for all live
+tracked owners/new children before checked SIGKILL. Do not interrupt a child or
+close native PTYs while its parent can continue a command sequence. Stopped is
+live, not drained; failed quiescence still rejects after checked best-effort KILL.
+Check deadlines per helper/snapshot; one KILL failure must not skip independently
+checkable stopped owners. Keep checked KILL concurrency bounded and begin pipe
+close waiting after scope cleanup settles, preserving both failures.
+No SIGCONT, group signals or marker adoption. Actual app Stop/marker-absence/fresh
+turn and full regression pass, as does selected desktop/mobile-view text/selection/
+history/reload/private-PM2 cleanup. Selected browser decisions/Stop/queues/usage
+now pass; background workflows and physical-mobile coverage remain separate. Historical primitive Stop receipts
+do not certify the current drain.
+Deferred client acceptance uses selected `ANTIGRAVITY_UI_SCOPE=decisions|lifecycle|
+usage` in the same private-PM2 runner (default text). Scope reports require actual
+desktop/mobile outcomes, not script preparation. The decisions6/lifecycle8/usage4
+turn scopes pass exact supported outcomes, not richer forms/plans/workflows.
+Mobile Stop precloses WS; assert HTTP drain/history/process absence and a new
+explicit queued-turn terminal, not receipt of done on the closed socket.
+Keep scenario mechanics in
+`antigravityUiScenarios.ts`, fixture/native ownership in `probe-antigravity-ui.ts`.
+Fixed-choice desktop answers must include their rendered decision ID to reject
+stale callbacks. Antigravity desktop usage has its own cache-inclusive chip/card;
+mobile shows all four counters and unknown price, never Snowflake-specific copy
+or occupancy-as-consumption. Freeze source/full tests before production assets/
+browser scopes; no normal service restart or new capability enablement implied.
+Preserve explicit profile/model/effort, deny auto-default promotion independently
+of implementation, never fallback missing/reset identities to another provider.
+Fresh Check login uses owned one-shot nonce only; discovery is not authentication.
+Readiness lives in `antigravityReadiness.ts`; only exact verified auth-required RPC
+evidence means signed out, all unknown request failures keep authentication null.
+Preserve fixed typed reasons through wrappers, never raw native text/data. Reuse
+the check-session catalog; no redundant test-route native owner. Model discovery
+uses confirmed inference-free configuration and preserves original default model.
+Cache selected-model effort separately from baseline models and other model queries;
+keep omitted effort native-default. Failed saves cannot launch login checks and
+same-ID profile edits must retire late readiness. Catalog/check cleanup rejection
+must preserve admission barriers, not resolve into ordinary cancellation/success.
+`AntigravityAdmission` (`BackendCleanupError`) is the single cross-owner failed-drain
+authority shared across `AntigravitySessions` (including `bindAdmission` and spontaneous
+`client.closed` idle/turn failures), `AntigravityShots`, `AntigravityAdapter` (Stop,
+reset, catalog, idle eviction and shutdown) and `CliProfileAuthService` /
+`checkAntigravityProfile`. Active-turn `onSessionReset` and `shutdown` share `cancelOwner`
+with Stop so `turn.abort()` suppresses buffered positive output until native drain.
+HTTP chat preflight (`streamRoutes.ts`) checks `assertSendAdmission()` and returns `503`
+without `Retry-After` before persisting a user message or minting MCP tokens when
+cleanup failed or permanent shutdown closed admission; OCR (`uploadRoutes.ts`) catches
+metadata discovery rejections as `502`. Reusable shutdown gates catalog/processors while
+draining and reopens cleanly when no failure latched.
+The exact Settings/catalog scope passes with one fresh check runtime and zero chat/
+OCR sends. Use `ANTIGRAVITY_UI_SCOPE=catalog` after frozen full tests/rebuilds. A
+nondefault native model can legitimately lack recognized effort choices; require
+absence, never copy default-model efforts. Clear saved effort with wire null on
+immediate/queued sends; omission alone retains server state. Preserve failed native
+receipts and correct only demonstrated probe mechanics, never replay an inference.
+Managed login/install/update, restricted Memory/other media/goals/plans/agents/steering remain
+gated. Review native-runtime/turn/backend/integration/lifecycle/HTTP-stop suites,
+run full Jest before rebuilding browser assets, then selected real application/
+MCP/UI probes separately. Public policy/platform/account isolation/escaped safety
+remain limits, not installation failures or confirmed ACP prohibitions.
+A40 PNG support is exact `gemini-3.8-flash`/1.5.9/macOS arm64, with retained native
+image capability and immutable server-owned upload bytes. Native primitive,
+application chat/OCR/standalone KB and selected desktop/mobile-view media receipts
+are distinct. Keep media scenarios in `antigravityMediaUiScenarios.ts`; require
+actual OCR/cache/newer drafts, pixel-only replies, filename references, exact
+question-tool success, queue reload/drain and checked private-PM2/native cleanup.
+Pending questions still block composer queue admission; API queue evidence is not
+that composer claim. Desktop OCR keeps job/session/path/selection/view ownership;
+retired requests cannot insert/cache onto another owner or restore old metadata.
+Reset retains non-reentrancy until the old request settles, then permits explicit
+retry. Preserve model/effort in actual API serialization and use manual synthetic
+fixture names without altering production naming. Review attachment/media/store/
+rendered-OCR/request tests; full Jest precedes rebuild/native browser runs. A40
+does not enable JPEG/PDF/audio/video/artifacts/strict Memory/visual Office formats,
+physical devices, other models/platforms or normal service/Routine activation.
+Unattended processor preparation belongs to `antigravityShots.ts` and
+`antigravityProcessorTurn.ts`, never the human-chat turn owner or inherited
+transcript replay. Require explicit allowTools:true/profile, one total deadline,
+owned sequential ACP session and awaited failure/cancel/shutdown cleanup. A failed
+cleanup must latch global admission, not only a throwaway unique job ID. Retain
+native default mode; exact once-only command/configured-MCP grants require claimed
+reply and observed owner correlation. Unknown questions/plans/grants, failed tools
+and empty output fail even after native end_turn. No retry/strict Memory/media
+enablement follows. A33/A34 actual native eightjob/nineprompt processor scope
+passes and enables only explicit toolEnabled/sequential. Require structured
+run_command exit_code0 even when native status is completed; raw malformed statuses,
+changed default mode and changed input before grant fail. Full KB/Context/Routine
+workflows remain separate, not certified by processor metadata.
+For A35 actual KB text acceptance, use the production adapter/service/storage
+boundary, never another harness's native fixture or output rewriting. Shared
+gleaning uses literal NO_ADDITIONAL_ENTRIES for legitimate no additions; keep
+legacy blank compatibility where the adapter permits it and fail nonempty
+nonmarker prose without replacing existing entries. No-retry synthesis cold-
+start/synthesis/new-topics with empty operations must retain pending entries;
+non-synthesis empty results and partial application warnings retain existing
+semantics. Dream Stop is cooperative, not active native cancellation; adapter
+shutdown owns active drain. Text-only Pandoc/LibreOffice/Ollama/SQLite/PGLite/native
+source-read/MCP evidence cannot enable media/OCR, Context/Routine, strict Memory
+or new platform roles. Native probes require private data and bounded attempts,
+no automatic resend and checked teardown before deletion. No normal settings
+or routine activation is authorized by compatibility work.
+Actual A35 text scope passes `ANTIGRAVITY_KB_PROBE=1` through
+`scripts/probe-antigravity-kb.ts` with real Pandoc/LibreOffice/Ollama768/PGLite,
+text format/reuse, native sequential glean/materialized topic membership/rebuild,
+converted+entry read receipts, native KB searches/revoked tokenHTTP401 and
+postdispatch cancelled digest/noentries/noretry/fresh response. This is not
+executing-tool interruption, arbitrary application reasoning or image/OCR
+certification; retain A35 media and A36/A37 separately. Fixed synthetic tool/
+path budgets are fixture-only, never runtime grant overrides or fake outputs.
+A36 Context preparation uses actual selected processor/service/scheduler and
+run-owned AbortSignal, not a new harness coordinator. BackendCleanupError in the
+shared backend base is the service-visible unproved-drain boundary; Context must
+record/propagate it as failed even after caller abort, preserving admission latch.
+Stop acknowledgement does not prove cleanup: await the active processing promise
+and independently verify observed processes before replacement or fixture removal.
+Zero-source visibility cancellation uses the same stopped boundary and must not
+advance completed scan cadence. Accepted Memory action validation precedes service
+consumption; exact references/assets and inactive/unaccepted Memory remain intact.
+Direct Context edits before failure are not rolled back. Native Context evidence
+must remain separate from processor/KB receipts, media/strict Memory and Routines.
+A36 actual native `ANTIGRAVITY_CONTEXT_PROBE=1 ANTIGRAVITY_CONTEXT_EFFORT=high`
+via `scripts/probe-antigravity-context.ts` passes6prompts: scan/uploadreads/context
+writes, maintenance activeMemoryfold/service deletion/silentupdate/inactive-retain,
+exact refs/assets, native Memory/reference reads, cadence/scheduler/retention,
+Stop ack plus pendingrun/observed drain/inboxretention, fresh maintenance and
+disabled passivity. Global/override native effort is high;24deterministiccases
+separately prove low-to-high selection and failure/lateStop/mid-deletion behavior.
+Unknown/incomplete failedtools remain strict. Native newfile diff can omitoldText;
+accept as outcome only, neverartifact. Exact native503capacity error prose fails
+processor completion withoutretry. Routines/A35media/strictMemory remain open.
+A37 Routine acceptance reuses existing authoring/proposal/service infrastructure
+and tool-enabled ephemeral owner. Keep every compatibility execution route bound
+to the injected outreach stub; the main chat router has a separate real notifier.
+Read the private installed authoring contract before native proposal creation;
+only fixture-owned production routes install/schedule inside disposable data.
+Native failed runs retain partial output/state but never deliver their notify.md.
+Require real one-minute manifest deadline plus observed owner drain/fresh execution;
+shorter processor/fired-timer evidence is not native Routine timeout acceptance.
+No normal Routine activation or new Stop endpoint follows. Scheduler due counts
+skip starting/running reservations and are not terminal-completion receipts.
+A37 native `ANTIGRAVITY_ROUTINES_PROBE=1` through
+`scripts/probe-antigravity-routines.ts` now passes4processorcalls/5prompts/6sessions:
+actual authoringread/proposedfiles/install/manual/scheduled/history/state1/2/
+stubnotification/explorer/retention, real minute timeout with fixed native command
+WaitMsBeforeAsync120000 and live revalidated/bin/sleep in final deadline second,
+retained partial output/no final/no notify/cursorunchanged/no finishedmarker,
+original run+observed drain and fresh Routine/state3/disabledpassivity. No invented
+Cwd input/command_status/retry or incomplete-tool relaxation. Review19integration
+and21probe cases plus Routine service/routes when changing this boundary. Optional
+Overwrite omission is fixture-admitted only for a new target, never existing
+state. Failed earlier receipts remainfailed; broader client/platform/media/strict
+Memory/publicpolicy/account/escapedcontainment remain independent. The failed-native
+no-notify boundary is not transactional: generic post-success persistence/retention
+can recordfailed after notification; A37 adds no outreach rollback.
+A38 research-only `probe-antigravity-restricted.ts` now records G11 deferral:
+custom agenttools[] retains60inittools, candidate hooksfire and attempted custom
+Gemini loopback model route yields0wire captures. No shared-auth zero-tool proof,
+MCP/plugin/slash positive certification or restricted Memory enablement. Native
+ERROR/exit0 and missing captures neverpass. Keep private HOME/cwd, home/repo read
+denial, keychain/externalnetwork denial, checked observed drain and exclusive0600
+evidence writes; native internal request retries are separate from Cockpit prompt
+resend. Review research report/tests; never import another harness's restrictions
+or interpret formatterNONE as notools. A39 remainsdeferred.
+Base native HTTP/WS chat, cold resume and command permission passed in local scope.
+`ANTIGRAVITY_MCP_APPLICATION_PROBE=1` preserves the default `search` scope and adds
+`ANTIGRAVITY_MCP_SCOPE=governed` (`scripts/antigravityMcpGovernedProbe.ts`), passing
+governed `memory_note` (via a separate `restrictedText` Memory processor; Antigravity
+strict Memory stays gated) + `kb_ingest`, stale-decision `409`, workspace-disabled
+`403` on both Memory and KB MCP servers, `<cwd>/AGENTS.md` + `systemPrompt.append`
+turn-boundary refresh (`antigravityAgentsDigest`), router shutdown/restart port+token
+rotation, and Memory+KB `401` revocation across reset/archive/delete/workspace-archive/
+shutdown. Do not claim Antigravity strict zero-tool Memory, Ollama semantic embeddings
+or full browser workflows from this receipt. Keep actual
+application results separate from earlier synthetic-loopback shim research.
+A44 Antigravity migration policy lives in `src/services/antigravityMigration.ts`.
+Keep full-root bundles, SHA-256 checksums, backup-before-replace and exact `REPLACE`
+confirmation unchanged. Exclude reserved Antigravity `mkdtemp` check/probe/packaging
+folders on export and reject them on import (including empty ZIP directories and
+manifest-only entries). Post-import checks must remain passive: inspect `configDir`/
+auth-env boundaries (without disclosing env values), reviewed 1.5.9 macOS arm64
+executable SHA-256 and packaged helper manifest without executing imported commands
+or starting ACP/login/inference; present binaries are never auth proof, so direct
+users to Check login. Preserve explicit and unset defaults plus processor/chat/media
+selections without auto-promotion. Review `test/antigravityMigration.test.ts` and
+`test/antigravityDataMigration.test.ts` alongside `test/dataMigrationService.test.ts`.
+A45 packaged macOS arm64 acceptance lives in `scripts/probe-antigravity-macos.ts`
+(`ANTIGRAVITY_MACOS_PROBE=1 ANTIGRAVITY_MACOS_ASSETS_READY=1` after frozen-source
+full Jest and both production client builds). Build the prebuilt helper into scratch,
+package a local release archive with `--native-helper-dir`, verify `SHA256SUMS`,
+extract under `<install>/releases/<packageRoot>` with `<install>/current` symlink,
+materialize config/plist via real `scripts/install-macos.sh` helpers under a unique
+current-user LaunchAgent label and private `PM2_HOME` inside `/tmp/ag-macos-*`, and
+retain shared terminal `HOME` for Keychain credential reuse. Never compile at install
+or startup, touch `com.agent-cockpit.server` or normal PM2 state, or claim public
+release download, private Node bootstrap, new-login trigger, macOS x64, Linux/Windows,
+account isolation or escaped-child containment from this receipt. Review
+`test/antigravityMacosProbe.test.ts` alongside `test/macosInstallerScript.test.ts`,
+`test/releasePackage.test.ts` and `test/updateService.test.ts`.
+A41 explicit artifact and native image-generation delivery live in
+`src/services/backends/antigravityArtifacts.ts` and `antigravityImageSubagent.ts`:
+project completed owned-turn binary `resource.blob`, binary `image` blocks,
+output/execute tool `file:` `resource_link` URIs, assistant `<!-- FILE_DELIVERY:... -->`
+markers (only after completed output-capable tool work, max 10 markers, 20 MiB/artifact,
+50 MiB/turn), and trajectory-scoped `generate_image` / `invoke_subagent`
+(`TypeName: "image-generator"`, projected as `ImageGen` in `antigravityEvents.ts`)
+outputs under `<HOME>/.gemini/antigravity-cli/brain/<sessionId>` (holding the 1.5.9
+turn open across background `image-generator` completion + `transcript_full.jsonl`
+wake-up text, isolating pre-turn baselines and verifying image magic bytes) via
+`O_NOFOLLOW` + pre/post `BigIntStats` snapshots (`scripts/probe-antigravity-imagegen.ts`).
+A42 standalone discovery/install lives in `src/services/antigravityInstallation.ts`
+and `InstallDoctorService` (`antigravity-cli`, `antigravity-cli:official-install`):
+discover `~/.local/bin/agy`, verify `darwin_arm64.json` `sha512` (or explicit archive
+override `sha256`) before extraction, accept any valid standalone semver, and never
+assume npm, modify shell profiles, overwrite existing `~/.local/bin/agy` or claim
+auth proof (`Login has not been checked.`).
+A43 Codex-style update policy lives in `src/services/antigravityUpdates.ts` and
+`CliUpdateService`: inspect standalone Mach-O pin before passive `--version`
+(`AGY_CLI_DISABLE_AUTO_UPDATE=true`), enable in-place `[pin.path, 'update']` on
+user-writable standalone binaries without blocking version cautions (`blocksAutoUpdate: false`,
+`updateCaution: null`, Homebrew `/Caskroom/`/`/Cellar/` marked `unknown`), strip
+`AGY_CLI_DISABLE_AUTO_UPDATE` only on explicit `update`, gate updates on `hasActiveWork()`
+across chat/processors/catalog/auth-checks, drain runtimes without retry, and verify
+post-update standalone Mach-O + semver (`>= expectedLatestVersion`). Runtime ACP
+launch (`antigravityRuntime.ts`, `antigravityNativeRuntime.ts`, `antigravityContinuity.ts`)
+retains Mach-O + `verifyAntigravityExecutable` TOCTOU pinning and fingerprint recycling
+across versions, captures `agentInfo.version` dynamically, normalizes `1.5.10+`
+`mode` to `'default'` via `session/set_config_option`, and passes `1.5.26+`
+`_meta.antigravity.eagerMcpServers` / `forceAllToolsEager: true` when MCP servers are attached.
+A35/A40 PNG vision allowlists `gemini-3.8-flash`, `gemini-4-hydrogen`, `gemini-4-carbon`,
+`gemini-4-neon` and `gemini-4-argon` across standalone CLI versions (`antigravityAttachments.ts`),
+resolves omitted OCR/KB models to the verified model, enforces `<= 5 MiB` / `<= 20M px` in
+`ensureAiReadyImage` and isolates LibreOffice `-env:UserInstallation` profiles (`probe-antigravity-kb-visual.ts`).
+A30 read-only history/ownership strips `[Uploaded files: ...]` and `FILE_DELIVERY` in
+`sessionsModal.jsx` with inline preview + generation cancellation, preserves drafts and
+completed uploads across session reset and mobile conversation switches while aborting
+in-flight XHRs, and omits `Pin` in `ReadOnlySessionScreen` (`antigravityHistoryUiScenarios.ts`).
+
+## Shared boundaries and historical foundation evidence
+
+Earlier foundations retained `harness:'antigravity'` without a runnable adapter;
+that unavailable-only registration policy is superseded by approved local chat
+above, not by an isolated primitive pass. Keep the implementation tracker in
+`docs/design/antigravity-implementation-plan.md` current and distinguish research,
+deterministic tests and native acceptance. Dedicated transport/types belong in
+`antigravityProtocol.ts` and declaration-only `src/types/antigravity.ts`; do not
+import another harness adapter. Preserve unavailable saved selections, block
+automatic defaults and implicit legacy processor roles. Profile-local discovery
+and fresh Check login use the reviewed native owner; managed login/install/update
+remain unavailable independently.
+Consumer OAuth eligibility requires vendor policy clarification; do not infer it
+from official ACP support, extract tokens or impersonate an editor. Strict Memory
+requires actual zero-tool evidence, and headless tool-denial SUCCESS does not
+establish workflow completion. Retain the per-request/subscriber reply handle for
+async ACP decisions, never answer by raw native ID; unsubscribe invalidates its
+claims. An unavailable saved profile is not deleted: require explicit reset
+replacement before another provider receives historical discussion. See
+`docs/spec-antigravity.md` and Proposed ADR-0101.
+`antigravityRuntime.ts` prepares filesystem-only candidates with native-format,
+content and realpath identity pins; these are not vendor provenance or launch
+authority. Keep candidate environment private. The registered factory adds
+reviewed-build/platform launch admission; earlier filesystem-only/anonymous
+receipts alone cannot enable discovery or certify stable updater suppression.
+Format-only simulated platform tests do not certify native support.
+POSIX process foundations live in `antigravityProcess.ts`. Keep fresh child-only
+UUID ownership, 250ms idle scans, current UID/PID/start/group checks and private
+transient environment inspection. Drain failures/observation gaps must reject
+and retain admission barriers; root-only fallback is not success. Windows is
+explicitly unavailable. Local Node process fixtures do not close native A14/G03.
+Never adopt/signal by leaderless PGID or combined ps argv/environment marker alone.
+Markers detect ambiguous survivors and reject; tracked UID changes reject too.
+Use opt-in `scripts/probe-antigravity-native.ts` for pinned 1.5.9 macOS arm64
+anonymous version/initialize/new/list/EOF evidence, not production start. Keep
+disposable HOME, minimal env, tested outbound-denied/local-listener sandbox and private logs.
+No login/model/tool/update requests; passing smoke cannot close A13/G02 or A14/G03.
+Lifecycle ownership belongs in `antigravitySessions.ts`: the default factory still
+rejects unavailability, while the registered adapter supplies the reviewed native
+factory. Reserve before await, keep unique per-acquisition release handles and
+publish shared drains before abort callbacks.
+Injected factories register ownership before async preparation; close early/late
+owners on cancellation. Cleanup failure retains admission barriers; shutdown
+awaits all owners and distinguishes reusable from permanent. Fixture lifecycle
+proof never certifies native updater/universal containment/public account eligibility.
+`antigravityModels.ts` validates native catalogs and preserves per-model effort
+defaults; set responses must confirm the full selected-model invariant or retire
+the owner. `antigravityAuthVerification.ts` proves one fresh synthetic nonce only,
+never retries, returns no native payload and does not certify strict zero-tool.
+User-authorized shared-login research is separate from unresolved public setup
+eligibility; official ACP documents personal/cached auth, not an isolation promise.
+Per-turn event ownership lives in `antigravityEvents.ts`: exact generation/session,
+no history/late updates, scoped tool IDs and one terminal. Invalid decoding must
+poison/retire the owner, never become end_turn success. Tool content/diffs are not
+artifact bytes; metadata usage is not accumulated billing. Synthetic native-read
+acceptance remains separate from shell/Stop, decisions, workflows and registration.
+ACP1.5.9 usage lives in `antigravityUsage.ts`: per-turn consumed totals, separate
+cache input and thoughts already included in output. Never transfer headless's
+cumulative baseline rule to ACP. Validate explicit counters/total equation,
+charge once per generation and keep live context used/size out of token billing.
+Historical primitive continuity and current base HTTP/WS cold resume have their
+own scoped receipts; child usage overlap and prices remain unknown.
+`antigravityInteractions.ts` owns the observed1.5.9 command permission schema and
+explicit copied-native-name MCP admission described below.
+Never auto-approve or use RPC/tool IDs as answer authority: require opaque browser
+decision ID/generation and exact rendered Allow/Deny. Displayed command must match
+literal rawInput.CommandLine. Unknown/restricted/plan schemas stay denied; supported
+single-select elicitation belongs to the separate question module below. Native
+synthetic Deny proof does not certify current Allow execution or Stop.
+Single-form elicitation lives in `antigravityQuestions.ts`, distinct from permissions.
+Keep unknown/multi/freeform/URL/plan schemas denied, native option const IDs private,
+opaque browser generation, claim readiness and synchronous terminal retirement.
+Exact synthetic Allow and observed shell/sleep Stop/root-crash are narrow research
+proof, not escaped-child containment or durable browser acceptance. Use
+`ANTIGRAVITY_E2E=1 npm run e2e:antigravity -- --probe <id> [...]` or
+`--group <primitive|application|workflow|browser|platform>` for selected native
+checks (`browser`/`platform` additionally require `ANTIGRAVITY_COMPAT_ASSETS_READY=1`
+after frozen-source full Jest and client builds); `--list` has no launch. The runner
+pins and re-verifies both `agy` 1.5.9 and the packaged native helper, scrubs inherited
+`PM2_HOME`/`AUTO_UPDATER_TEST_MODE`/`COCKPIT_CORTEX_MCP_0_*` values, projects
+`adapterRegistered:true` and `completeIntegrationCertified:false`, preserves failed/
+unknown cleanup locks and never retries prompts. Residual mandatory gates/deferrals
+live in `docs/research/antigravity-capability-decisions.md`; selected passes do not
+certify deferred capabilities or non-macOS platforms. Updater locked test mode
+proves exact branch only, not stable arbitrary-duration suppression.
+macOS identity inspection lives in `antigravityMacProcess.ts` plus the C source helper.
+Keep microsecond starts as exact strings, effective/real UID checks, individually
+revalidated TERM/KILL and awaited signal failures. Native watches must not run ps;
+cleanup retains private marker ambiguity checks, never marker-only kills. Build
+the production helper only during development/release builds; historical research
+compiles use private scratch. Pin helper before root spawn and do not impose
+Xcode/npm-native dependencies on app startup. SDK compile/fixture pass does not
+certify native agy cleanup or escaped-child containment.
+The exact libproc EPERM path may read independent KERN_PROC_PID metadata only
+after complete PID/start/bothUID/size/time validation. Never treat empty/denied
+sysctl as disappearance, fall back on arbitrary errors or expose whole kinfo_proc.
+Preserve native errno before kill0; mixed sources still require both pre-signal
+identity checks. Run the native-mac C syscall-fault suite as well as wrapper/scope
+tests. Observed Stop/root-crash passes do not eliminate PID TOCTOU or scan escape.
+Session preparation lives in `antigravityContinuity.ts`: use history-free resume,
+validate returned same ID/catalog/default permission mode and never automatically
+replace a failed saved session. Resume can reset thinking effort; reapply explicit
+model/effort before prompting. Native synthetic cold recall/turn-local usage does
+not certify interrupted work, actual MCP or persisted application continuity.
+Review both continuity suites and use the selected native `continuity` scope.
+Prebuilt helper packaging lives in `build-antigravity-native.js` and
+`antigravity-native-bundle.js`; compile only at build time, stage fixed verified
+files through release packaging and passively pin through
+`antigravityNativeHelper.ts`. Never impose compiler/PATH fallback at startup.
+Review native-helper/escape and release-package/workflow/macOS installer suites;
+use the opt-in packaging probe for local archive/admission/drain evidence.
+Markerless escaped fixtures explicitly expose observed-only drain limits; do not
+mark G03 closed or adopt by marker/group after a passing packaging check.
+Mac helper terminating signals use public task-name audit tokens and
+`proc_signal_with_audittoken`, not numeric kill. Bracket exact start/bothUID
+metadata with matching tokens; release every acquired name right. Handle direct
+errno return and never equate stale-token ESRCH with gone without independent
+absence. Use BSM accessors, no private proc-info token construction/debug ports
+or raw-kill fallback. Review syscall/audit native/escape suites and rebuild helper
+package; native Stop/root-crash evidence stays separate from escaped discovery.
+Normal ACP updater observations live in `antigravityUpdaterLifecycle.ts` and its
+opt-in lifecycle probe. No test mode/prompts/login/update, private pinned copy/
+HOME, bounded updater+last-check state and guarded idle/EOF/drain. Finite60-second
+nonmutation does not certify suppression or15/30-minute/activation behavior;
+review lifecycle/catalog/supervisor tests and keep G02 partial. Recheck interrupts
+after asynchronous report/cleanup before publishing successful compatibility.
+Explicit stdio preparation belongs in `antigravityMcp.ts`: array env, absolute
+executables and actual app Node, bounded private copies and no ownership-marker
+override. `antigravityContinuity.ts` sends current MCP plus optional native
+`_meta.antigravity.systemPrompt.append` on new/resume, never top-level systemPrompt
+for1.5.9. Review MCP/probe/continuity suites; native `instructions` passes refreshed
+append only. Initial MCP turn failed closed on unverified permission activity.
+Captured eager MCP `other` requests now require explicit copied native-name
+admission, literal Run name title and bounded matching args/rawInput in
+`antigravityInteractions.ts`. Only opaque rendered Allow/Deny grants decisions;
+default [] denies MCP, unknown lazy/ask_permission wrappers remain denied. Native
+research passed real copied shims against synthetic loopback responses and refreshed
+scratch AGENTS after cold resume. Those historical receipts did not test actual
+governed services/revocation/app wiring; the current app-search scope above is separate.
+Probe grants only predefined exact inputs after observed pending ID/name/full-input
+correlation and committed response; reject pre-grant progress, reused starts,
+backwards states, premature terminal and sparse unknown updates. Review MCP/
+interaction/compatibility suites. Never auto-approve production decisions or infer
+complete G06/application acceptance from this narrow pass; native server identities
+and broad grant targets are not inferred from titles or underscore-splitting names.
+No-child feasibility lives in research `antigravityForkBoundary.ts`/native fixtures,
+not runtime launch authority. Seatbelt no-fork blocks fork/spawn/escape but is
+deprecated/private; child-only public RLIMIT_NPROC soft/hard0 blocks5 variants,
+not arbitrary-child lifetime. Never set server/Jest resource limits or infer a
+per-tree quota from UID counts. Pinned anonymous ACP passes no-fork; native shared
+login fails at session/new because /usr/bin/security is denied. No token-copy/
+plaintext-login/broad child exception workaround. Review fork-boundary/probe and
+existing anonymous-owner tests; reuse guarded EOF/drain, validate copy digest
+before launch and keep universal G03 containment uncertified. Approved local chat
+uses observed identity-checked cleanup without these restrictions or a VM. Native
+terminal --sandbox, launchd groups, coalitions and ES notifications do not close
+the universal escaped-child containment gate.
+
 # Server Management
 
 NEVER run `node server.js` directly. This causes orphan processes and port conflicts.

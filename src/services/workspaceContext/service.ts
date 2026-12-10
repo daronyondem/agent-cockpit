@@ -1,4 +1,5 @@
 import { requireBackendRole } from '../../contracts/backendCapabilities';
+import { BackendCleanupError } from '../backends/base';
 import crypto from 'crypto';
 import fs from 'fs';
 import fsp from 'fs/promises';
@@ -94,6 +95,8 @@ interface ActiveWorkspaceContextRun {
   source?: WorkspaceContextRunSource;
   runId: string;
   run?: WorkspaceContextRunRecord;
+  stopRecord?: Promise<void>;
+  finalizing?: boolean;
 }
 
 interface ResolvedWorkspaceContextProcessor {
@@ -306,16 +309,20 @@ export class WorkspaceContextService {
     const active = this.running.get(workspaceId);
     if (!active) return false;
     active.abortController.abort();
-    if (active.run) {
-      const state = await this.getState(workspaceId);
-      await this.recordRun(workspaceId, {
-        ...active.run,
-        status: 'stopped',
-        completedAt: this.now().toISOString(),
-        summary: 'Stopped by user.',
-      }, state);
-    }
-    await this.emit(workspaceId);
+    if (active.finalizing) return true;
+    active.stopRecord ??= Promise.resolve().then(async () => {
+      if (active.run) {
+        const state = await this.getState(workspaceId);
+        await this.recordRun(workspaceId, {
+          ...active.run,
+          status: 'stopped',
+          completedAt: this.now().toISOString(),
+          summary: 'Stopped by user.',
+        }, state);
+      }
+      await this.emit(workspaceId);
+    });
+    await active.stopRecord;
     return true;
   }
 
@@ -433,12 +440,14 @@ export class WorkspaceContextService {
         : 'No source changes found; completing this scan.',
     };
     await this.updateActiveRun(hash, active, runningRun, await this.getState(hash));
-    if (filesConsidered === 0) {
-      await this.waitForMinimumVisibleRun(active);
-      return this.recordNoSourceRun(hash, source, active, await this.getState(hash));
-    }
-
     try {
+      if (filesConsidered === 0) {
+        await this.waitForMinimumVisibleRun(active);
+        throwIfStopped(active.abortController.signal);
+        const latest = await this.getState(hash);
+        throwIfStopped(active.abortController.signal);
+        return await this.recordNoSourceRun(hash, source, active, latest);
+      }
       const processor = await this.resolveProcessor(hash);
       const adapter = this.backendRegistry?.get(processor.runtime.backendId);
       if (!adapter || typeof adapter.runOneShot !== 'function') {
@@ -478,7 +487,8 @@ export class WorkspaceContextService {
       throwIfStopped(active.abortController.signal);
       const completedAt = this.now().toISOString();
       const acceptedMemoryFiles = parseAcceptedMemoryFiles(output, plan.memoryEntries || []);
-      const deletedMemoryFiles = await this.deleteAcceptedMemoryEntries(hash, acceptedMemoryFiles);
+      const deletedMemoryFiles = await this.deleteAcceptedMemoryEntries(hash, acceptedMemoryFiles, active.abortController.signal);
+      throwIfStopped(active.abortController.signal);
       const summary = appendConsumedMemorySummary(
         summarizeProcessorOutput(stripMemoryActionBlocks(output)),
         deletedMemoryFiles.length,
@@ -490,7 +500,10 @@ export class WorkspaceContextService {
         summary,
       };
       await this.writeRunReport(hash, completedRun, output, sourcePlanPaths(plan));
-      await this.recordRun(hash, completedRun, await this.getState(hash));
+      const latest = await this.getState(hash);
+      throwIfStopped(active.abortController.signal);
+      await this.recordRun(hash, completedRun, latest);
+      throwIfStopped(active.abortController.signal);
       return {
         workspaceHash: hash,
         source,
@@ -499,7 +512,9 @@ export class WorkspaceContextService {
         summary,
       };
     } catch (err: unknown) {
-      const stopped = active.abortController.signal.aborted;
+      active.finalizing = true;
+      await active.stopRecord;
+      const stopped = active.abortController.signal.aborted && !(err instanceof BackendCleanupError);
       const completedAt = this.now().toISOString();
       const failedRun: WorkspaceContextRunRecord = {
         ...runningRun,
@@ -508,7 +523,10 @@ export class WorkspaceContextService {
         summary: stopped ? 'Stopped by user.' : (err as Error).message,
         errorMessage: stopped ? undefined : (err as Error).message,
       };
-      await this.recordRun(hash, failedRun, await this.getState(hash));
+      const latest = await this.getState(hash);
+      await this.recordRun(hash, failedRun, { ...latest,
+        ...(active.abortController.signal.aborted ? { lastCompletedAt: state.lastCompletedAt,
+          lastScanCompletedAt: state.lastScanCompletedAt, lastMaintenanceCompletedAt: state.lastMaintenanceCompletedAt } : {}) });
       if (stopped) {
         return {
           workspaceHash: hash,
@@ -832,10 +850,11 @@ export class WorkspaceContextService {
     ].join('\n');
   }
 
-  private async deleteAcceptedMemoryEntries(hash: string, filenames: string[]): Promise<string[]> {
+  private async deleteAcceptedMemoryEntries(hash: string, filenames: string[], signal: AbortSignal): Promise<string[]> {
     if (filenames.length === 0 || !this.chatService.deleteMemoryEntry) return [];
     const deleted: string[] = [];
     for (const filename of filenames) {
+      if (signal.aborted) break;
       const didDelete = await this.chatService.deleteMemoryEntry(hash, filename);
       if (didDelete) deleted.push(filename);
     }
@@ -943,17 +962,21 @@ export class WorkspaceContextService {
   }
 
   private async waitForMinimumVisibleRun(active: ActiveWorkspaceContextRun): Promise<void> {
+    throwIfStopped(active.abortController.signal);
     if (this.minVisibleNoSourceRunMs <= 0) return;
     const startedAt = Date.parse(active.startedAt);
     if (!Number.isFinite(startedAt)) return;
     const remaining = this.minVisibleNoSourceRunMs - (Date.now() - startedAt);
     if (remaining <= 0) return;
-    await new Promise((resolve) => {
-      const timer = setTimeout(resolve, remaining);
-      active.abortController.signal.addEventListener('abort', () => {
+    await new Promise<void>((resolve) => {
+      const finish = () => {
         clearTimeout(timer);
-        resolve(undefined);
-      }, { once: true });
+        active.abortController.signal.removeEventListener('abort', finish);
+        resolve();
+      };
+      const timer = setTimeout(finish, remaining);
+      active.abortController.signal.addEventListener('abort', finish, { once: true });
+      if (active.abortController.signal.aborted) finish();
     });
     throwIfStopped(active.abortController.signal);
   }
@@ -979,7 +1002,9 @@ export class WorkspaceContextService {
     };
     active.run = run;
     await this.writeRunReport(hash, run, summary, []);
+    throwIfStopped(active.abortController.signal);
     await this.recordRun(hash, run, state);
+    throwIfStopped(active.abortController.signal);
     return {
       workspaceHash: hash,
       source,

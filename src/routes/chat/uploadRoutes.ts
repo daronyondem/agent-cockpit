@@ -1,5 +1,6 @@
 import { checkBackendRoleEligibility } from '../../contracts/backendCapabilities';
 import express from 'express';
+import { antigravityReadImages } from '../../services/backends/antigravityAttachments';
 import fs from 'fs';
 import path from 'path';
 import multer from 'multer';
@@ -231,6 +232,11 @@ export function createUploadRouter(opts: UploadRoutesOptions): express.Router {
       throw err;
     }
     const backendId = runtime.backendId;
+    let attachmentImageBytes: Buffer[] | undefined;
+    if (backendId === 'antigravity') {
+      try { attachmentImageBytes = await antigravityReadImages([meta], convDir); }
+      catch (error) { return res.status(400).json({ error: (error as Error).message }); }
+    }
     if (requestedCliProfileId && requestedBackend && requestedBackend !== backendId) {
       return res.status(400).json({ error: `CLI profile backend ${backendId} does not match requested backend ${requestedBackend}` });
     }
@@ -240,13 +246,20 @@ export function createUploadRouter(opts: UploadRoutesOptions): express.Router {
     }
     const eligibility = checkBackendRoleEligibility(adapter.metadata, { role: 'toolEnabled' });
     if (!eligibility.ok) return res.status(400).json({ error: eligibility.message });
-    const metadata = await adapter.getMetadata({ cliProfile: runtime.profile });
+    let metadata: Awaited<ReturnType<typeof adapter.getMetadata>>;
+    try {
+      metadata = await adapter.getMetadata({ cliProfile: runtime.profile });
+    } catch (err: unknown) {
+      log.error('Attachment OCR metadata discovery failed', { backendId, convId, error: err });
+      return res.status(502).json({ error: (err as Error).message });
+    }
     const model = requestedModel || conv.model || undefined;
     const effort = requestedEffort || conv.effort || undefined;
     const mediaCheck = checkOneShotMediaInput(metadata, model, 'image');
     if (!mediaCheck.ok) {
       return res.status(400).json({ error: mediaCheck.message });
     }
+    const effectiveModel = model || mediaCheck.model?.id;
 
     const prompt = [
       `Read the image at ${resolved} and convert its contents to clean Markdown.`,
@@ -257,7 +270,7 @@ export function createUploadRouter(opts: UploadRoutesOptions): express.Router {
 
     try {
       const markdown = await adapter.runOneShot(prompt, {
-        model,
+        model: effectiveModel,
         effort,
         timeoutMs: 90_000,
         allowTools: true,
@@ -265,6 +278,7 @@ export function createUploadRouter(opts: UploadRoutesOptions): express.Router {
         cliProfile: runtime.profile,
         serviceTier: conv.serviceTier || undefined,
         attachments: [{ path: resolved, kind: 'image', name: meta.name }],
+        attachmentImageBytes,
       });
       const cleaned = (markdown || '').trim();
       if (!cleaned) {

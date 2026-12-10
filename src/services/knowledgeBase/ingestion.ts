@@ -858,6 +858,7 @@ export class KbIngestionService {
       let ingestionAdapter =
         undefined as ReturnType<BackendRegistry['get']> | undefined;
       let ingestionBackendRegistered = false;
+      let resolvedIngestionModel = settings.knowledgeBase?.ingestionCliModel;
       if ((ingestionCliProfileId || ingestionCliBackend) && this.backendRegistry) {
         try {
           ingestionRuntime = this.chatService.resolveCliProfileRuntime
@@ -871,7 +872,7 @@ export class KbIngestionService {
           if (ingestionAdapter) {
             requireBackendRole(ingestionAdapter.metadata, { role: 'toolEnabled' });
             const metadata = await this._ingestionAdapterMetadata(ingestionAdapter, ingestionRuntime.profile);
-            const mediaCheck = checkOneShotMediaInput(metadata, settings.knowledgeBase?.ingestionCliModel, 'image');
+            const mediaCheck = checkOneShotMediaInput(metadata, resolvedIngestionModel, 'image');
             if (!mediaCheck.ok) {
               kbIngestionLog.warn('Configured Ingestion CLI profile cannot process image input; skipping AI conversion for this raw.', {
                 cliProfileId: ingestionRuntime.cliProfileId,
@@ -881,6 +882,8 @@ export class KbIngestionService {
                 rawId,
               });
               ingestionAdapter = undefined;
+            } else if (!resolvedIngestionModel && mediaCheck.model?.id) {
+              resolvedIngestionModel = mediaCheck.model.id;
             }
           }
         } catch (err: unknown) {
@@ -915,7 +918,7 @@ export class KbIngestionService {
           convertSlidesToImages,
           ingestionAdapter: ingestionAdapter ?? undefined,
           ingestionCliProfile: ingestionRuntime?.profile,
-          ingestionModel: settings.knowledgeBase?.ingestionCliModel,
+          ingestionModel: resolvedIngestionModel,
           ingestionEffort: settings.knowledgeBase?.ingestionCliEffort,
         });
       } catch (err: unknown) {

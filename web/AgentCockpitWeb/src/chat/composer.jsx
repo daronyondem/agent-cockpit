@@ -149,6 +149,11 @@ export const ChatComposer = React.memo(function ChatComposer({ convId, profileLo
   const toast = useToasts();
   const fileInputRef = React.useRef(null);
   const composerTextRef = React.useRef(null);
+  const ocrViewOwner = React.useRef({ convId });
+  React.useEffect(() => {
+    const owner = { convId }; ocrViewOwner.current = owner;
+    return () => { if (ocrViewOwner.current === owner) ocrViewOwner.current = null; };
+  }, [convId]);
   const [goalProfileMetadata, setGoalProfileMetadata] = React.useState(null);
   if (!state || !state.conv) return null;
 
@@ -295,14 +300,17 @@ export const ChatComposer = React.memo(function ChatComposer({ convId, profileLo
      user decides whether to remove it or keep it. */
   async function ocrAttachment(entry){
     if (!entry || !entry.result || entry.result.kind !== 'image') return;
+    const owner = ocrViewOwner.current;
     try {
       const markdown = await StreamStore.ocrAttachment(convId, entry.id);
+      if (!owner || ocrViewOwner.current !== owner || owner.convId !== convId || markdown === null) return;
       if (!markdown) {
         toast.error('OCR returned no text');
         return;
       }
       insertAtComposerCursor(markdown);
     } catch (err) {
+      if (ocrViewOwner.current !== owner) return;
       toast.error('OCR failed: ' + (err.message || 'unknown error'));
     }
   }

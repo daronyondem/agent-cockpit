@@ -215,6 +215,12 @@ Run concurrency is routine-scoped. A routine can have at most one starting or
 running run. Duplicate manual starts return `409`; duplicate scheduled starts
 are logged and skipped by the scheduler.
 
+Failed native execution/cleanup bypasses notification dispatch. This is not a
+transactional delivery guarantee: notification currently precedes final history
+persistence and retention, so a subsequent infrastructure error can record the
+already-notified run as failed. Partial direct file/state writes are not rolled
+back, and notification delivery failure alone is recorded on a completed run.
+
 Manual `Run now` starts return a snapshot of the run once the initial
 `running` record has been written. The Workspace Settings Routines tab merges
 that snapshot immediately, disables `Run now` while the routine is running,
@@ -223,6 +229,27 @@ list `running` flag or `lastRun.status:"running"` as active, and fetches the
 selected detail before committing terminal list state that stops the poll. The
 button is re-enabled only after the run becomes `completed` or `failed` and the
 run log reflects the terminal record.
+
+### Antigravity execution
+
+Antigravity uses the existing tool-enabled ephemeral processor owner with explicit
+profile/model/effort/cwd and a single native deadline covering setup through
+cleanup. Unknown human interactions, failed/incomplete tools, capacity/empty
+results and unsupported selection fail without retry or fallback. The Routine
+reservation remains held through native drain; no successful final output or
+notification is published from failed native execution/cleanup. Existing direct
+partial output/state writes are retained, not rolled back. There is no new Stop
+endpoint or native session reuse for cross-run state.
+
+A37 native acceptance uses reviewed installed1.5.9/macOSarm64/shared terminal
+auth and private data: HTTP/WS authoring/proposal/install, manual/scheduled files/
+history/cursor, explorer/retention, real minute timeout and explicit fresh run.
+The timeout command uses native WaitMsBeforeAsync120000, exact synthetic paths
+and an identity-checked live sleep receipt in the final deadline second. Original
+run completion and observed native absence precede replacement and deletion.
+Every compatibility execution route uses an injected notifier stub; no real
+outreach, normal Routine activation or browser/mobile certification is implied.
+See [Antigravity](spec-antigravity.md#workspace-routines-a37) for exact scope.
 
 ### Cortex Code execution
 
@@ -271,8 +298,11 @@ checks enabled scheduled routines. A routine is due when:
 - `weekdaysOnly` does not exclude the day;
 - no prior run exists, or the prior run started at least `intervalMinutes` ago.
 
-Scheduled runs start in the background. The scheduler records a started count
-for the tick and logs failures without blocking other workspaces.
+Scheduled runs start in the background. The scheduler skips routines with an
+active starting/running reservation before counting a start, including overdue
+runs that exceed their schedule interval. The tick count is not a completion
+receipt; terminal history and released run ownership must be checked separately.
+Failures are logged without blocking other workspaces.
 
 ## Outreach
 
@@ -438,6 +468,21 @@ on the Routines tab after install.
 
 Focused coverage:
 
+- `test/antigravityRoutinesProbe.test.ts` and
+  `scripts/probe-antigravity-routines.ts`: bounded reviewed-build native acceptance
+  with exact prompt/session/config, synthetic read/write/command scopes, stub-owned
+  execution routes, sanitized reports, observed cleanup and retained failed scratch.
+  The real minute timeout requires a pending exact foreground command and a live
+  identity-checked sleep in the final deadline second, not a fired fixture timer.
+- `test/antigravityRoutinesIntegration.test.ts`: production Antigravity adapter/
+  native runtime/ACP decoder over memory transport, actual chat proposal and
+  stub-owned Routine routes/services/private files. Covers opt-in, validation/
+  install/revalidation, explicit profile/model/effort, output/tmp/final/history/
+  explorer/persistent state, scheduling/overdue-active skips, native-result/tool/
+  interaction/config failures, no fallback/retry/failed-run outreach, close-gated
+  timeout/shutdown and cleanup-failure admission, fresh work, notification policy,
+  retention and history cap. Deterministic file writes/fired deadline do not
+  constitute native model/tool evidence.
 - `test/cortexRoutinesIntegration.test.ts`: actual CoCo process fixture through
   chat proposal/validation/install and Routine services, opt-in instructions,
   disabled passivity, selected manifest configuration, files/history/explorer/
@@ -447,7 +492,7 @@ Focused coverage:
 - `test/routines.service.test.ts`: disabled workspace no-scaffolding listing,
   authoring files and AGENTS block, proposal validation, manifest schedule
   validation, install/edit/delete, run execution and notification routing,
-  process-local Telegram destination pairing, scheduler due checks, Telegram
+  process-local Telegram destination pairing, scheduler due/overdue-active checks, Telegram
   request shape.
 - `test/chat.routines.test.ts`: HTTP default-disabled listing, stale managed
   `AGENTS.md` block cleanup while disabled, enable/disable route behavior,

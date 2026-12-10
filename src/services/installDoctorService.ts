@@ -2,9 +2,18 @@ import fs from 'fs';
 import path from 'path';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
-import type { InstallDoctorAction, InstallDoctorActionResult, InstallDoctorCheck, InstallDoctorCheckStatus, InstallDoctorStatus, InstallStatus, UpdateStatus } from '../types';
+import type { AntigravityExecutablePin, InstallDoctorAction, InstallDoctorActionResult, InstallDoctorCheck, InstallDoctorCheckStatus, InstallDoctorStatus, InstallStatus, UpdateStatus } from '../types';
 import type { InstallStateService } from './installStateService';
 import type { UpdateService } from './updateService';
+import {
+  ANTIGRAVITY_INSTALL_DOCS,
+  antigravityInstallCommand,
+  antigravityInstallSupported,
+  antigravityPassiveEnv,
+  discoverAntigravityCommand,
+  parseAntigravityCliVersion,
+} from './antigravityInstallation';
+import { inspectAntigravityExecutable } from './backends/antigravityRuntime';
 import { resolveCliCommandForRuntime, windowsCliCommandCandidates, windowsCmdCommandLine } from './cliCommandResolver';
 import { cortexInstallCommand, CORTEX_INSTALL_DOCS } from './cortexInstallation';
 import { ensureWindowsCliToolWrappersForInstall } from './windowsCliToolWrappers';
@@ -128,7 +137,7 @@ interface CommandResult {
   error?: string;
 }
 
-type CommandRunner = (command: string, args: string[], options?: { cwd?: string; timeoutMs?: number }) => Promise<CommandResult>;
+type CommandRunner = (command: string, args: string[], options?: { cwd?: string; timeoutMs?: number; env?: NodeJS.ProcessEnv }) => Promise<CommandResult>;
 
 interface InstallActionDefinition {
   action: InstallDoctorAction;
@@ -144,6 +153,8 @@ interface InstallDoctorServiceOptions {
   updateService?: UpdateService | null;
   commandRunner?: CommandRunner;
   installRunner?: CommandRunner;
+  discoverAntigravity?: () => string | null;
+  inspectAntigravity?: (command: string) => Promise<AntigravityExecutablePin>;
   detectHomebrew?: () => Promise<boolean>;
   detectPandoc?: (options?: { refresh?: boolean }) => Promise<PandocStatus>;
   detectLibreOffice?: (options?: { refresh?: boolean }) => Promise<LibreOfficeStatus>;
@@ -151,14 +162,14 @@ interface InstallDoctorServiceOptions {
   resetLibreOfficeDetection?: () => void;
 }
 
-async function defaultCommandRunner(command: string, args: string[], options: { cwd?: string; timeoutMs?: number } = {}): Promise<CommandResult> {
+async function defaultCommandRunner(command: string, args: string[], options: { cwd?: string; timeoutMs?: number; env?: NodeJS.ProcessEnv } = {}): Promise<CommandResult> {
   try {
     const resolved = resolveExecCommand(command, args);
     const result = await execFileAsync(resolved.command, resolved.args, {
       cwd: options.cwd,
       timeout: options.timeoutMs ?? 5_000,
       maxBuffer: 256 * 1024,
-      env: { ...process.env },
+      env: options.env ? { ...options.env } : { ...process.env },
     });
     return {
       ok: true,
@@ -205,6 +216,8 @@ export class InstallDoctorService {
   private readonly updateService: UpdateService | null;
   private readonly commandRunner: CommandRunner;
   private readonly installRunner: CommandRunner;
+  private readonly antigravityDiscoverer: () => string | null;
+  private readonly antigravityInspector: (command: string) => Promise<AntigravityExecutablePin>;
   private readonly homebrewDetector: () => Promise<boolean>;
   private readonly pandocDetector: (options?: { refresh?: boolean }) => Promise<PandocStatus>;
   private readonly libreOfficeDetector: (options?: { refresh?: boolean }) => Promise<LibreOfficeStatus>;
@@ -219,6 +232,8 @@ export class InstallDoctorService {
     this.updateService = options.updateService ?? null;
     this.commandRunner = options.commandRunner ?? defaultCommandRunner;
     this.installRunner = options.installRunner ?? this.commandRunner;
+    this.antigravityDiscoverer = options.discoverAntigravity ?? (() => discoverAntigravityCommand());
+    this.antigravityInspector = options.inspectAntigravity ?? inspectAntigravityExecutable;
     this.homebrewDetector = options.detectHomebrew ?? (() => this.defaultHasHomebrew());
     this.pandocDetector = options.detectPandoc ?? detectPandoc;
     this.libreOfficeDetector = options.detectLibreOffice ?? detectLibreOffice;
@@ -249,6 +264,7 @@ export class InstallDoctorService {
     checks.push(await this.checkCommand('grok-cli', 'Grok Build CLI', [grok.command, ...(grok.argsPrefix || []), '--no-auto-update', '--version'], false,
       'Grok Build CLI responded.', 'Install Grok Build with npm i -g @xai-official/grok, then run grok login --device-auth. Refresh checks after installation.', this.actionsForCheck('grok-cli', homebrewAvailable, install)));
     checks.push(await this.checkCortex());
+    checks.push(await this.checkAntigravity());
     checks.push(await this.checkPandoc(homebrewAvailable));
     checks.push(await this.checkLibreOffice(homebrewAvailable));
     checks.push(this.checkUpdateChannel(install));
@@ -329,6 +345,10 @@ export class InstallDoctorService {
         return { success: false, action: definition.action, steps, doctor,
           error: 'The Cortex Code installer finished, but the CLI did not pass refreshed version detection. Review the install output and refresh checks.' };
       }
+      if (actionId === 'antigravity-cli:official-install' && doctor.checks.find(item => item.id === 'antigravity-cli')?.status !== 'ok') {
+        return { success: false, action: definition.action, steps, doctor,
+          error: 'The Google Antigravity installer finished, but the CLI did not pass refreshed standalone binary and version verification.' };
+      }
       return {
         success: true,
         action: definition.action,
@@ -360,6 +380,45 @@ export class InstallDoctorService {
     return check('cortex-cli', 'Cortex Code (CoCo) CLI', 'warning', false, 'Cortex Code CLI is not ready.',
       result.error || firstLine(result.stderr) || firstLine(result.stdout),
       'Install Cortex Code only if you want to use CoCo. Use the official standalone installer, then refresh checks and use Cortex Code setup to check or authenticate your terminal login.', actions);
+  }
+
+  private async checkAntigravity(): Promise<InstallDoctorCheck> {
+    const docsOnly = this.actionsForCheck('antigravity-cli', false).filter(action => action.kind === 'link');
+    if (!antigravityInstallSupported()) {
+      return check('antigravity-cli', 'Google Antigravity CLI', 'warning', false,
+        'Google Antigravity runtime is not certified on this platform.', undefined,
+        'Agent Cockpit currently supports Google Antigravity only on macOS arm64. Native Linux and Windows acceptance are pending.', docsOnly);
+    }
+    const discovered = this.antigravityDiscoverer();
+    if (!discovered) {
+      return check('antigravity-cli', 'Google Antigravity CLI', 'warning', false,
+        'Google Antigravity CLI is not ready.', 'not found',
+        'Install Google Antigravity only if you want to use it. Install the standalone binary into ~/.local/bin/agy (never npm), sign in from your terminal, then configure a profile and run Check login in Settings.',
+        this.actionsForCheck('antigravity-cli', false));
+    }
+    let pin: AntigravityExecutablePin;
+    try {
+      pin = await this.antigravityInspector(discovered);
+    } catch {
+      return check('antigravity-cli', 'Google Antigravity CLI', 'warning', false,
+        'Google Antigravity CLI executable is not a standalone macOS arm64 binary.', discovered,
+        'Replace scripts or wrappers with the official standalone macOS arm64 binary at ~/.local/bin/agy. Never install an npm package.', docsOnly);
+    }
+    const result = await this.commandRunner(pin.path, ['--version'], {
+      cwd: this.appRoot,
+      timeoutMs: 5_000,
+      env: antigravityPassiveEnv(),
+    });
+    const version = result.ok ? parseAntigravityCliVersion(result.stdout) : null;
+    if (version) {
+      return check('antigravity-cli', 'Google Antigravity CLI', 'ok', false,
+        `Google Antigravity CLI ${version} responded. Login has not been checked.`,
+        `${firstLine(result.stdout)} (${pin.path})`);
+    }
+    return check('antigravity-cli', 'Google Antigravity CLI', 'warning', false,
+      'Google Antigravity CLI did not report a valid version.',
+      result.error || firstLine(result.stderr) || firstLine(result.stdout) || pin.path,
+      'Verify the standalone binary at ~/.local/bin/agy, then refresh checks and use Check login in Settings.', docsOnly);
   }
 
   private async checkCommand(id: string, label: string, commandAndArgs: string[], required: boolean, okSummary: string, remediation: string, installActions?: InstallDoctorAction[]): Promise<InstallDoctorCheck> {
@@ -544,6 +603,7 @@ export class InstallDoctorService {
       { action: { id: 'grok-cli:npm-install', kind: 'command', label: 'Install Grok Build', description: 'Installs the official Grok Build CLI.', command: grokNpmInstall }, command: grokNpmInstall },
       { action: { id: 'grok-cli:docs', kind: 'link', label: 'Open docs', href: 'https://docs.x.ai/build/overview' } },
       { action: { id: 'cortex-cli:docs', kind: 'link', label: 'Open docs', href: CORTEX_INSTALL_DOCS } },
+      { action: { id: 'antigravity-cli:docs', kind: 'link', label: 'Open docs', href: ANTIGRAVITY_INSTALL_DOCS } },
       { action: { id: 'pandoc:official-download', kind: 'link', label: 'Open installer', href: 'https://pandoc.org/installing.html' } },
       { action: { id: 'libreoffice:official-download', kind: 'link', label: 'Open download', href: 'https://www.libreoffice.org/download/download-libreoffice/' } },
       {
@@ -558,6 +618,13 @@ export class InstallDoctorService {
       action: { id: 'cortex-cli:official-install', kind: 'command', label: 'Install Cortex Code',
         description: 'Installs the latest stable standalone CoCo CLI in ~/.local/bin using the official Snowflake installer. CoCo may add shell completions. Login is checked separately.', command: cortexCommand },
       command: cortexCommand,
+    });
+
+    const antigravityCommand = antigravityInstallCommand();
+    if (antigravityCommand && !this.antigravityDiscoverer()) definitions.push({
+      action: { id: 'antigravity-cli:official-install', kind: 'command', label: 'Install Google Antigravity',
+        description: 'Downloads and verifies the standalone macOS arm64 Antigravity CLI into ~/.local/bin/agy without npm or shell-profile changes. Login is checked separately in Settings.', command: antigravityCommand },
+      command: antigravityCommand,
     });
 
     if (process.platform !== 'win32') {

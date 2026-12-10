@@ -13,7 +13,7 @@ const cortex = loadFrontendModule('web/AgentCockpitWeb/src/chat/cortexUsage.jsx'
   ...react, '../../../../src/contracts/usagePresentation': contract,
 });
 const { getChipRenderer } = loadFrontendModule('web/AgentCockpitWeb/src/chip-renderers.jsx', {
-  ...react, './usageProjection.ts': {}, './chat/grokBillingSection.jsx': {}, './chat/cortexUsage.jsx': cortex, './chat/copilotUsage.jsx': copilotDesktop,
+  ...react, './usageProjection.ts': {}, './chat/grokBillingSection.jsx': {}, './chat/cortexUsage.jsx': cortex, './chat/antigravityUsage.jsx': {}, './chat/copilotUsage.jsx': copilotDesktop,
   '../../../src/contracts/usagePresentation': contract,
 });
 const { UsageBar } = loadMobileModule('usageBar.tsx', {

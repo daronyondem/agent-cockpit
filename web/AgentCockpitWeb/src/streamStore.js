@@ -151,6 +151,7 @@ import { reduceStreamFrame, mergeInitialStreamMessages } from './stream/streamFr
   const CHAT_WINDOW_MAX_MESSAGES = 320;
   const draftSaveTimers = new Map();
   const queuePersistStates = new Map();
+  const ocrJobs = new Map();
 
   function draftKey(convId){ return DRAFT_KEY_PREFIX + convId; }
 
@@ -1335,7 +1336,7 @@ import { reduceStreamFrame, mergeInitialStreamMessages } from './stream/streamFr
       if (sendCliProfileId) body.cliProfileId = sendCliProfileId;
       if (sendBackend) body.backend = sendBackend;
       if (sendModel)   body.model   = sendModel;
-      if (sendEffort || sendBackend === 'copilot') body.effort = sendEffort;
+      if (sendEffort || sendBackend === 'copilot' || sendBackend === 'antigravity' && s.conv?.effort) body.effort = sendEffort;
       if (sendClaudeCodeMode.shouldSend) body.claudeCodeMode = sendClaudeCodeMode.bodyValue;
       if (sendBackend === 'codex' && sendServiceTier) body.serviceTier = sendServiceTier;
       const res = await AgentApi.fetch('conversations/' + encodeURIComponent(convId) + '/message', {
@@ -1355,7 +1356,7 @@ import { reduceStreamFrame, mergeInitialStreamMessages } from './stream/streamFr
             cliProfileId: sendCliProfileId || cur.conv.cliProfileId,
             backend: sendBackend || cur.conv.backend,
             model:   sendModel   !== null ? sendModel   : cur.conv.model,
-            effort:  sendBackend === 'copilot' ? (sendEffort || undefined) : sendEffort !== null ? sendEffort : cur.conv.effort,
+            effort:  sendBackend === 'copilot' || sendBackend === 'antigravity' ? (sendEffort || undefined) : sendEffort !== null ? sendEffort : cur.conv.effort,
             claudeCodeMode: sendClaudeCodeMode.persistedValue,
             serviceTier: sendServiceTier === 'fast' ? 'fast' : undefined,
           } : cur.conv,
@@ -1368,31 +1369,41 @@ import { reduceStreamFrame, mergeInitialStreamMessages } from './stream/streamFr
       clearDraft(convId);
     } catch (err) {
       if (err && err.status === 409) {
-        update(convId, cur => ({
-          ...cur,
-          streamError: null,
-          streamErrorSource: null,
-          streaming: true,
-          streamingMsgId: null,
-          uiState: 'streaming',
-          messages: cur.messages.filter(m => m.id !== tempUserId && m.id !== tempAssistId),
-          pendingAttachments: attsSnapshot,
-          input: inputSnapshot,
-        }));
+        update(convId, cur => {
+          const snapIds = new Set(attsSnapshot.map(item => item.id));
+          return {
+            ...cur,
+            streamError: null,
+            streamErrorSource: null,
+            streaming: true,
+            streamingMsgId: null,
+            uiState: 'streaming',
+            messages: cur.messages.filter(m => m.id !== tempUserId && m.id !== tempAssistId),
+            pendingAttachments: cur.pendingAttachments.length
+              ? [...attsSnapshot, ...cur.pendingAttachments.filter(item => !snapIds.has(item.id))]
+              : attsSnapshot,
+            input: cur.input ? cur.input : inputSnapshot,
+          };
+        });
         ensureWsOpen(convId).catch(() => {});
         return;
       }
-      update(convId, cur => ({
-        ...cur,
-        streamError: err.message || String(err),
-        streamErrorSource: null,
-        streaming: false,
-        streamingMsgId: null,
-        uiState: 'error',
-        messages: cur.messages.filter(m => m.id !== tempUserId && m.id !== tempAssistId),
-        pendingAttachments: attsSnapshot,
-        input: inputSnapshot,
-      }));
+      update(convId, cur => {
+        const snapIds = new Set(attsSnapshot.map(item => item.id));
+        return {
+          ...cur,
+          streamError: err.message || String(err),
+          streamErrorSource: null,
+          streaming: false,
+          streamingMsgId: null,
+          uiState: 'error',
+          messages: cur.messages.filter(m => m.id !== tempUserId && m.id !== tempAssistId),
+          pendingAttachments: cur.pendingAttachments.length
+            ? [...attsSnapshot, ...cur.pendingAttachments.filter(item => !snapIds.has(item.id))]
+            : attsSnapshot,
+          input: cur.input ? cur.input : inputSnapshot,
+        };
+      });
     } finally {
       update(convId, { sending: false });
     }
@@ -1597,6 +1608,7 @@ import { reduceStreamFrame, mergeInitialStreamMessages } from './stream/streamFr
     if (!s) return;
     const entry = s.pendingAttachments.find(f => f.id === attachmentId);
     if (!entry) return;
+    ocrJobs.delete(attachmentId);
     if (entry.status === 'uploading' && entry.xhr) {
       try { entry.xhr.abort(); } catch {}
     }
@@ -1631,6 +1643,22 @@ import { reduceStreamFrame, mergeInitialStreamMessages } from './stream/streamFr
     }
     const selectedCliProfileId = s.composerCliProfileId || (s.conv && s.conv.cliProfileId) || '';
     const selectedBackend = s.composerBackend || (s.conv && s.conv.backend) || '';
+    const selectedModel = s.composerModel || undefined;
+    const selectedEffort = s.composerEffort || undefined;
+    const sessionId = s.conv?.currentSessionId;
+    const job = Symbol(); ocrJobs.set(attachmentId, job);
+    const ownsResult = () => {
+      const current = states.get(convId);
+      return ocrJobs.get(attachmentId) === job && current && !current.resetting
+        && current.conv?.currentSessionId === sessionId
+        && current.pendingAttachments.some(file => file.id === attachmentId && file.result?.path === entry.result.path);
+    };
+    const ownsSelection = () => {
+      const current = states.get(convId);
+      return (current.composerCliProfileId || current.conv?.cliProfileId || '') === selectedCliProfileId
+        && (current.composerBackend || current.conv?.backend || '') === selectedBackend
+        && (current.composerModel || undefined) === selectedModel && (current.composerEffort || undefined) === selectedEffort;
+    };
     update(convId, cur => ({
       ...cur,
       pendingAttachments: cur.pendingAttachments.map(f => f.id === attachmentId
@@ -1640,9 +1668,15 @@ import { reduceStreamFrame, mergeInitialStreamMessages } from './stream/streamFr
       const { markdown, recoveryMessage } = await AgentApi.conv.ocrAttachment(convId, entry.result.path, {
         cliProfileId: selectedCliProfileId,
         backend: selectedBackend,
-        model: s.composerModel || undefined,
-        effort: s.composerEffort || undefined,
+        model: selectedModel,
+        effort: selectedEffort,
       });
+      if (!ownsResult()) return null;
+      if (!ownsSelection()) {
+        update(convId, cur => ({ ...cur, pendingAttachments: cur.pendingAttachments.map(file => file.id === attachmentId
+          ? { ...file, ocrStatus: 'done', ocrMarkdown: markdown, ocrError: null } : file) }));
+        return null;
+      }
       update(convId, cur => ({
         ...cur,
         conv: cur.conv && (selectedCliProfileId || selectedBackend) ? {
@@ -1658,12 +1692,18 @@ import { reduceStreamFrame, mergeInitialStreamMessages } from './stream/streamFr
       if (recoveryMessage) bumpConvListActivity(convId, recoveryMessage.timestamp);
       return markdown;
     } catch (err) {
+      if (!ownsResult() || !ownsSelection()) return null;
       update(convId, cur => ({
         ...cur,
         pendingAttachments: cur.pendingAttachments.map(f => f.id === attachmentId
           ? { ...f, ocrStatus: 'error', ocrError: err.message || 'OCR failed' } : f),
       }));
       throw err;
+    } finally {
+      if (ocrJobs.get(attachmentId) === job) ocrJobs.delete(attachmentId);
+      if (states.has(convId) && !ocrJobs.has(attachmentId)) update(convId, cur => ({ ...cur,
+        pendingAttachments: cur.pendingAttachments.map(file => file.id === attachmentId && file.ocrStatus === 'running'
+          ? { ...file, ocrStatus: 'idle' } : file) }));
     }
   }
 
@@ -1673,6 +1713,7 @@ import { reduceStreamFrame, mergeInitialStreamMessages } from './stream/streamFr
   function clearPendingAttachments(convId){
     const s = states.get(convId);
     if (!s || !s.pendingAttachments.length) return;
+    for (const attachment of s.pendingAttachments) ocrJobs.delete(attachment.id);
     update(convId, { pendingAttachments: [] });
     scheduleDraftSave(convId);
   }
@@ -2147,7 +2188,7 @@ import { reduceStreamFrame, mergeInitialStreamMessages } from './stream/streamFr
       if (sendCliProfileId) body.cliProfileId = sendCliProfileId;
       if (sendBackend) body.backend = sendBackend;
       if (sendModel)   body.model   = sendModel;
-      if (sendEffort || sendBackend === 'copilot') body.effort = sendEffort;
+      if (sendEffort || sendBackend === 'copilot' || sendBackend === 'antigravity' && s.conv?.effort) body.effort = sendEffort;
       if (sendClaudeCodeMode.shouldSend) body.claudeCodeMode = sendClaudeCodeMode.bodyValue;
       if (sendBackend === 'codex' && sendServiceTier) body.serviceTier = sendServiceTier;
       const res = await AgentApi.fetch('conversations/' + encodeURIComponent(convId) + '/message', {
@@ -2165,7 +2206,7 @@ import { reduceStreamFrame, mergeInitialStreamMessages } from './stream/streamFr
             cliProfileId: sendCliProfileId || cur.conv.cliProfileId,
             backend: sendBackend || cur.conv.backend,
             model: sendModel !== null ? sendModel : cur.conv.model,
-            effort: sendBackend === 'copilot' ? (sendEffort || undefined) : sendEffort !== null ? sendEffort : cur.conv.effort,
+            effort: sendBackend === 'copilot' || sendBackend === 'antigravity' ? (sendEffort || undefined) : sendEffort !== null ? sendEffort : cur.conv.effort,
             claudeCodeMode: sendClaudeCodeMode.persistedValue,
             serviceTier: sendServiceTier === 'fast' ? 'fast' : undefined,
           } : cur.conv,
@@ -2206,6 +2247,7 @@ import { reduceStreamFrame, mergeInitialStreamMessages } from './stream/streamFr
   async function reset(convId, opts){
     const s = states.get(convId);
     if (!s || s.streaming || s.sending || s.resetting) return false;
+    for (const attachment of s.pendingAttachments) ocrJobs.delete(attachment.id);
     update(convId, { resetting: true });
     try {
       const body = {};

@@ -1,5 +1,6 @@
 import type { CliProfile } from './cliProfiles';
 import type { CortexAuthHandoff } from '../contracts/cortexAuth';
+import type { AntigravityReadiness } from '../contracts/antigravity';
 
 export type CliAuthJobStatus = 'running' | 'succeeded' | 'failed' | 'cancelled';
 export type CliAuthEventType = 'info' | 'stdout' | 'stderr' | 'error' | 'exit';
@@ -33,4 +34,5 @@ export interface CliAuthCheckResult {
   modelsAvailable?: boolean;
   modelCount?: number;
   modelListError?: string;
+  antigravity?: AntigravityReadiness;
 }

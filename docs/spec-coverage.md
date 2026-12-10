@@ -24,6 +24,182 @@ diagrams line up so future changes can see what must be updated.
 
 ## Documentation Inventory
 
+A18/A19/A28 readiness owns `antigravityReadiness.ts`, typed fixed local reasons and
+browser-safe `contracts/antigravity.ts`; model queries use
+`contracts/profileMetadata.ts`. Native preparation preserves safe reason evidence,
+not RPC text/data. Profile test reuses its check-session catalog, while selected-
+model discovery has no inference. Focused server/route and client behavior tests
+cover default/effort ownership, per-model cache partitioning, stale completions,
+failed saves and preserved unavailable choices. Native browser acceptance remains
+separate from deterministic tests and cannot certify arbitrary error signatures.
+Native `ag-ui-2g5uSD` now passes Settings discovery/fresh check, both client catalogs,
+saved unavailable/reload/race outcomes and checked private-PM2 cleanup. Exact one
+check runtime proves no redundant test-route owner. Nondefault absent-effort and
+explicit default-model controls are separately asserted; no hosted access follows.
+
+A40/A35 PNG media owns `antigravityAttachments.ts` (`gemini-3.8-flash` and
+`gemini-4-hydrogen`), native initialization image capability, model catalog
+projection, omitted-model forwarding (`uploadRoutes.ts`, `ingestion.ts`), bounded
+`.ai.png` downscaling (`ensureAiReadyImage`), isolated LibreOffice slide profiles
+(`pptxSlideRender.ts`), and `probe-antigravity-kb-visual.ts` (`ag-kb-Qx0J88`).
+A41 explicit artifacts & native image generation own `antigravityArtifacts.ts`,
+`antigravityImageSubagent.ts`, `probe-antigravity-artifacts.ts` (`ag-artifacts-Isy57Z`)
+and `probe-antigravity-imagegen.ts` (`ag-imagegen-UaWeEn`). A42/A43 standalone discovery,
+manifest `sha512`-verified non-overwriting install, Codex-style passive update checks +
+in-place `agy update`, and active-work reservation own `antigravityInstallation.ts`,
+`antigravityUpdates.ts`, `probe-antigravity-install.ts` (`ag-install-1OyQHf`) and
+`probe-antigravity-updates.ts` (`ag-updates-sFCdix` via `agy-compat-4NQlcH`, plus live
+`1.5.28` `chat` + `mcp-search` `agy-compat-HtRvXo`). A30 session history & composer ownership owns read-only file
+stripping/preview in `sessionsModal.jsx`, mid-flight send-rollback guards, mobile
+per-conversation draft/upload retention, and `antigravityHistoryUiScenarios.ts`
+(`ag-ui-Kz9lWC`).
+Focused byte/init/model/service/nativeprobe/browserhelper tests cover trusted
+conversation upload-root versus server-owned processor parents, immutablePNG
+limits, original/prompt bytes, OCR invocation-only selection and no-retry KB
+image-only fallback. Native primitive1prompt and actual app3prompt receipts are
+separate from the accepted browsermediascope. No new browser-safe contract or mobile
+upload workflow; existing filename-only references/queue/OCR controls are reused.
+Desktop late OCR ownership is guarded in `streamStore.js` and `chat/composer.jsx`
+with job/session/path/selection and rendered-view retirement tests. Media browser
+outcome guards also reject failed/foreign tool completion and incorrect question
+answers before accepting queued-image success. No additional native capability
+is enabled by these fixes; browser acceptance remains independently collected.
+Native `ag-ui-CzXS5L` passes the bounded desktop/mobile-view media scope with8
+original inferences, actualOCR/cache/drafts/uploads/pixelreplies/questioncompletion/
+queue reload+drain and checked cleanup. `frontendOcrRequest.test.ts` verifies
+desktop invocation model/effort serialization; no physical-device or broader-media
+claim follows. Normal app data/service/auth are unchanged.
+
+A38 adds research-only `probe-antigravity-restricted.ts` and focused evidence/
+gateway/wrapping/cleanup tests plus `research/antigravity-restricted-processors.md`.
+Native candidate remains unproved:0outgoing captures,60init tools and hookfired.
+No production role/Memory/transport/UI contract change; A39 deferred on G11.
+
+A37 adds `test/antigravityRoutinesIntegration.test.ts` for actual production
+adapter/decoder over memory ACP plus private chat/Routine routes/files/history/
+state/explorer. The19-case scope covers configuration, passivity/proposals,
+scheduling, retained partial failures without retries/outreach, awaited cleanup
+and failed-drain admission. The generic Routine scheduler now skips active
+starting/running reservations before counting due starts, with an independent
+held-run regression. Native Routine acceptance remains separate;
+no new browser-safe contract, capability flag, mobile management or Stop API.
+The native `ag-routine-FqTt1k`4call/5prompt/6session receipt passes actual authoring/
+proposal/install/manual/scheduledfiles/state/history/stubnotification/retention,
+real minute timeout/live sleep near deadline/failedpartial nooutreach/checkeddrain,
+fresh run and disablepassivity. Deterministic19integration+21probe cases stay
+separate from native reasoning/tool evidence. Real outreach/browser/platform/
+strictMemory/media/account/policy/escapedcontainment remain independent.
+
+A36 adds actual-adapter/in-memory ACP `antigravityContextIntegration.test.ts`
+and bounded native `probe-antigravity-context.ts` with its preflight/privacy/tool-
+scope tests. Context service uses generic BackendCleanupError, final-error sealing/
+shared Stop persistence, cancellation-aware successful cursor finalization and
+beforeeach accepted Memory consumption checks. Source planning/profile overrides,
+active-inbox validation, exact reference/assets preservation, no-source/disabled
+passivity, run/scheduler cadence and retention remain the existing architecture.
+Direct markdown edits/in-flight deletion are not rolled back. Web/mobile share
+the existing tool-enabled processor selector; no new UI contract or capability
+is introduced. Native Context receipts remain independent of A35/strict Memory/
+Routine/media/platform evidence.
+Native sixprompt A36 Context scope now passes actual source/Memory/reference
+reads, contextwrites, acceptedMemory service deletion, exact assets/reference
+preservation, cadence/scheduling/retention, Stopack/pending-run/process drain/
+inboxretention/fresh maintenance. Deterministic24integration+20probe tests remain
+separate from native receipt. Omitted-oldText native creation diffs are outcome-
+only; exact observed503capacity text is a processor failure even with end_turn.
+
+A35 adds `test/antigravityKbIntegration.test.ts` and opt-in
+`scripts/probe-antigravity-kb.ts`/`test/antigravityKbProbe.test.ts` for actual
+adapter/service text workflows. Shared `knowledgeBase/digest.ts` uses explicit
+NO_ADDITIONAL_ENTRIES for zero-addition gleaning and rejects nonempty noentry
+garbage; `knowledgeBase/dream.ts` retains pending no-retry synthesis batches on
+empty operations. Generic tests cover preserved old entries/source lineage,
+one-attempt parse diagnostics and no-op pending state. Native conversion/vector/
+MCP/source-read/application outcomes need separate receipts; image/OCR and A36/A37
+remain outside this slice. Web/mobile selectors already use the declared explicit
+toolEnabled/sequential metadata, so no new UI contract or capability is introduced.
+Native A35 text scope passes actual local Pandoc/LibreOffice/Ollama/PGLite paths,
+safe-text Office/PDF conversions/reuse, same-session glean, persisted synthesis
+topics/memberships/rebuild, native source reads/KB searches/revocation and
+postdispatch cancelled digest/no entries/no retry/fresh inference. Report uses
+HTTP401 for the existing revoked-token handler. Local PDF backup raster is
+explicitly not native media support; failed receipts remain failed and private.
+
+Antigravity unattended processor ownership adds focused `antigravityShots.ts`
+and `antigravityProcessorTurn.ts`, adapter overrides and declaration-only job
+types. Deterministic suites cover explicit tools preflight, sparse inputs,
+original same-session sequence, deadline/abort/shutdown cleanup and global failure
+barriers, exact observed permission correlation and strict tool/result completion.
+The opt-in native processor fixture uses actual installed ACP/native adapter and
+application Memory lexical MCP; scoped evidence precedes capability registration.
+Restricted Memory/media and complete KB/Context/Routine workflows remain separate.
+Actual processor acceptance passes8jobs/9prompts with correlated grants, real
+file output/sequence/failure/cancel/timeout/fresh/MCP receipts. Scoped role policy
+now enables toolEnabled/sequential only; normal chat still requires human decisions.
+
+Antigravity's approved installed-local chat now adds the registered native owner,
+turn and adapter, explicit shared-login check/profile model catalog, real HTTP/WS
+session/decision/Stop/persistence/MCP wiring and desktop/mobile saved selection
+policy. Focused application/lifecycle tests and opt-in actual application/MCP/UI
+probes accompany `docs/spec-antigravity.md`; independent deferred feature/public
+policy/platform/universal-containment limits remain explicit. Earlier foundation
+inventory below records historical unavailable status, superseded by this scope.
+
+Deferred browser/usage coverage adds a focused Antigravity desktop usage card,
+mobile four-counter breakdown and fixed-choice rendered decision ownership.
+Behavior regressions live in `antigravityUsageUi.test.ts`,
+`antigravityInteractionUi.test.ts` and `antigravityQueueUi.test.ts`; selected
+native decision/lifecycle/usage scenarios live in `antigravityUiScenarios.ts`
+under the existing private-PM2 `probe-antigravity-ui.ts` owner. Scenario preparation
+does not imply native acceptance; each result stays scoped in the tracker.
+Selected native decisions/lifecycle/usage now pass separately: 6/8/4 attempts,
+checked private PM2 cleanup and unchanged normal service/settings. A29/A31/A32
+close for their supported browser scope, not processors/richer forms/media/full
+workflows/physical devices. Final settled-source aggregate is recorded after exit.
+
+Antigravity's current foundations are specified in `docs/spec-antigravity.md`,
+tracked in `docs/design/antigravity-implementation-plan.md`, and grounded by
+`docs/research/antigravity-acp-evaluation.md`. Proposed ADR-0101 records dedicated
+ACP ownership and independent capability/account-policy gates. Its profile,
+admission, transport and client-selection suites verify deterministic boundaries,
+not authenticated native chat or workflows. Source coverage includes shared
+profile/role contracts, settings/runtime identity, auth/updater no-launch gates,
+`antigravityProtocol.ts`, desktop/mobile unavailable-selection owners, Settings
+retained profile cards and explicit reset-replacement projection. The transport's
+per-request/subscriber reply handles invalidate nonclaiming observers, unsubscribed
+owners and stale handles across native ID reuse.
+`antigravityQuestions.ts`, native updater/question/containment probes and
+`run-antigravity-compat.ts` add exact-build single-form ownership, automatic-update
+branch controls and observed native descendant evidence; registration still gated.
+The residual audit is `research/antigravity-capability-decisions.md`; public status
+is `user/antigravity.md`. New suites cover question/containment/catalog/supervisor
+boundaries, not native desktop/mobile or full provider compatibility.
+`antigravityContinuity.ts` and its two focused suites add one exact native cold
+resume, fresh turn-local usage and explicit effort reapplication without history
+or prompt replay; production conversation/MCP persistence remains gated.
+Native helper build/staging/admission is covered by `antigravityNativeHelper.test.ts`,
+native escape limits by `antigravityEscape.test.ts`, and archive/workflow behavior
+by release-package/workflow/macOS installer regressions. Canonical packaging is
+specified in Antigravity/deployment specs; no production start is enabled.
+Public task-name token signaling adds native `antigravityAuditSignal.test.ts`
+and C fault controls for direct errors/stale versions/rights; no private ABI or
+unchecked numeric terminating fallback, and no escaped-discovery certification.
+Updater lifecycle observation adds bounded private state/normal anonymousACP idle
+and distinct catalog receipts, with tests for finite scope and interrupted report
+publication. It does not override G02 or assert a recurringACP updater schedule.
+Explicit MCP preparation/real synthetic-loopback shim fixtures are covered by
+`antigravityMcp.test.ts` and `antigravityMcpProbe.test.ts`; continuity tests add
+current MCP and exact native instruction append parameters. Native append refresh
+passes separately; exact native MCP decisions/actual shims and scratch AGENTS
+refresh now pass new/coldresume with token/endpoint rotation. Unknown schemas stay
+denied. G06 remains partial for governed services/revocation/broader instructions
+and app wiring; production registration remains blocked.
+No-child feasibility adds native fork/spawn/escape denial and child-local hard
+resource-limit controls in `antigravityForkBoundary.test.ts`, plus passive copy/
+pin and anonymous failure-report tests in `antigravityForkBoundaryProbe.test.ts`.
+Anonymous no-fork startup passes; native keyring session preparation fails before
+prompts. This rejected restriction is research, not G03/production containment.
+
 | Documentation group | Files | Purpose |
 |---|---|---|
 | Project entry and setup | `README.md`, `ONBOARDING.md`, `BACKENDS.md`, `docs/README.md`, `docs/user/*.md` | Product overview, self-hosting, backend capability comparison, and end-user guides including local Ollama/OpenCode model setup and Workspace Routines. |
@@ -62,6 +238,7 @@ surface re-exported by that barrel, including the focused domain modules under
 | CoCo P8 optional installation | `cortexInstallation.ts`, Install Doctor/Welcome and `scripts/probe-cortex-install.ts` | CoCo/API/backend/frontend/mobile/testing specs, Proposed ADR-0099 | Focused installation and rendered Welcome suites; existing macOS installer/release/update regressions; real disposable macOS install | C48 covers native 1.2.35 install/refresh/discovery/spaced commands/auth-home separation. Version detection is not authentication; native Windows/Linux and C49 updates remain separate. |
 | CoCo P8 native CLI updates | `cortexUpdates.ts`, CLI Update orchestration/route draining, `scripts/probe-cortex-updates.ts` | CoCo/API/backend/frontend/mobile/testing specs, Proposed ADR-0099 | Focused updater and real route tests, existing CLI/runtime/macOS regressions, disposable native update and saved-auth UI probes | Version-independent official macOS installation eligibility; future patch/minor/major and successive-version policy regressions. C49 native 1.2.35/1.2.37 download/activation/shutdown/reuse/failure/explicit retry evidence remains scoped to those binaries. Synthetic controls do not certify future native releases/auth; custom layouts/other native platforms remain manual. |
 | CoCo P8 data-root migration | `cortexMigration.ts`, full-root migration service and existing routes | CoCo/API/backend/testing specs, Proposed ADR-0099 and ADR-0074 | Focused passive dependency tests, full-bundle round trip/tamper/runtime exclusion fixtures and existing route/auth/plugin regressions | C50 preserves durable profiles/selections/data, checksum/backup/REPLACE and external homes. Passive checks never execute imported commands or establish auth; native cross-machine credentials/platform acceptance remain separate. |
+| Antigravity A44 data-root migration | `src/services/antigravityMigration.ts`, `src/services/dataMigrationService.ts` | `docs/spec-antigravity.md`, `docs/spec-backend-services.md`, `docs/spec-testing.md`, Proposed ADR-0101 and ADR-0074 | `test/antigravityMigration.test.ts`, `test/antigravityDataMigration.test.ts`, `test/dataMigrationService.test.ts` | Full-root export/preview/`REPLACE`/backup/checksum preservation, reserved `mkdtemp` export exclusion and import rejection, and passive post-import checks without command execution or secret disclosure. |
 | CoCo P8 macOS acceptance | Passive version-query policy and `scripts/probe-cortex-macos.ts` | CoCo/backend/testing specs, Proposed ADR-0099 | Version-argv/ACP-prefix fixtures, doctor/updater/runtime/auth tests, native install/update/auth and packaged LaunchAgent/private PM2/chat/restart/Stop probe | C51 passes on macOS 26.5 arm64/Node26/CoCo1.2.35: retained executable/version pin, shared auth, package/LaunchAgent/PM2/restart/Stop and desktop/mobile queue recovery. Explicit kickstart is distinct from a new login event; x64, auto-downloaded versions, public release/private Node bootstrap and other platforms remain separate. |
 | CoCo P9 consolidated compatibility runners | `scripts/run-cortex-code-*.ts`, `scripts/cortexCompatProcess.ts`, `scripts/cortexCompatReports.ts`, CoCo adapter admission and npm opt-in commands | `docs/spec-cortex-code.md`, `docs/spec-testing.md`, Proposed ADR-0099 | `test/cortexCompatRunner.test.ts`, `test/cortexCompatProcess.test.ts`, `test/cortexBackend.test.ts` and existing native runtime/event/processor/auth/client probes | Selected scope, physical CLI pin, metadata-only reports, private PM2/TMPDIR, deadlines and observed identity cleanup. Native results are recorded per catalog; C26/strict Memory/platform/workflow gates remain separate. |
 | CoCo P9 complete workflow fixtures | Workflow/auth-control catalogs, existing chat/KB/Context/Routine/mobile probes and `scripts/probe-cortex-missing-auth.ts` | `docs/spec-cortex-code.md`, `docs/spec-testing.md`, Proposed ADR-0099 | Per-workflow required-outcome validation, separate expected-failure control, real native service and PM2 browser fixtures | Shared auth/data isolation, real conversion/embeddings/MCP/processors and no retry; strict Memory, human OAuth, native platforms, physical devices and real invalid/expired credentials remain separate. |

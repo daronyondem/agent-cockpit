@@ -640,6 +640,27 @@ test('Copilot sends an explicit effort clear when the selected model has no effo
   expect(api.fetch.mock.calls[0][1].body).toMatchObject({ backend: 'copilot', model: 'text-model', effort: null });
 });
 
+test.each([false, true])('Antigravity Runtime default clears saved effort on %s queued send and local persistence', async queued => {
+  const Store = (window as any).StreamStore, api = (global as any).AgentApi;
+  api.fetch.mockResolvedValueOnce(makeResponse({ id: 'c1', backend: 'antigravity', cliProfileId: 'agy', model: 'native', effort: 'high', messages: [], messageQueue: [] }));
+  await Store.load('c1'); const ws = await openWs('c1'); Store.setComposerEffort('c1', '');
+  api.fetch.mockReset(); api.fetch.mockImplementation((url: string) => Promise.resolve(makeResponse(url.endsWith('/message')
+    ? { userMessage: { id: 'u-native-default', role: 'user', content: 'native default', backend: 'antigravity', timestamp: '2026-11-19T00:00:00Z' } }
+    : { ok: true })));
+  if (queued) { await Store.enqueue('c1', 'native default', []); Store.resumeSuspendedQueue('c1'); await new Promise(resolve => setTimeout(resolve, 5)); }
+  else await Store.send('c1', 'native default');
+  const post = api.fetch.mock.calls.find((call: unknown[]) => call[0] === 'conversations/c1/message');
+  expect(post?.[1].body).toMatchObject({ backend: 'antigravity', model: 'native', effort: null });
+  expect(Store.getState('c1').conv.effort).toBeUndefined(); ws.dispatch({ type: 'done' });
+});
+
+test('untouched Antigravity native-default effort remains omitted from the request', async () => {
+  const Store = (window as any).StreamStore, api = (global as any).AgentApi;
+  api.fetch.mockResolvedValueOnce(makeResponse({ id: 'c1', backend: 'antigravity', cliProfileId: 'agy', model: 'native', messages: [], messageQueue: [] }));
+  await Store.load('c1'); await openWs('c1'); api.fetch.mockReset(); api.fetch.mockResolvedValueOnce(makeResponse({ userMessage: null }));
+  await Store.send('c1', 'native default'); expect(api.fetch.mock.calls[0][1].body).not.toHaveProperty('effort');
+});
+
 test('reset() replaces stale composer profile selections with the reset conversation profile', async () => {
   const Store = (window as any).StreamStore;
   const api = (global as any).AgentApi;
@@ -784,6 +805,104 @@ test('ocrAttachment() posts the selected replacement profile and updates convers
   });
   expect(Store.getState('c1').messages).toEqual(expect.arrayContaining([recoveryMessage]));
   expect(Store.getState('c1').conv.messages).toEqual(expect.arrayContaining([recoveryMessage]));
+});
+
+test.each(['remove', 'clear', 'reset', 'profile', 'model', 'effort'])('late desktop OCR cannot apply after %s changes its owner', async change => {
+  localStorage.clear();
+  const Store = (window as any).StreamStore;
+  const api = (global as any).AgentApi;
+  let resolveOcr!: (response: unknown) => void;
+  api.conv = { ocrAttachment: jest.fn(() => new Promise(resolve => { resolveOcr = resolve; })), deleteUpload: jest.fn().mockResolvedValue({}) };
+  localStorage.setItem('ac:v2:draft:c1', JSON.stringify({ text: 'original draft', attachments: [{
+    name: 'image.png', path: '/tmp/artifacts/c1/image.png', kind: 'image', size: 123,
+  }] }));
+  api.fetch.mockResolvedValueOnce(makeResponse({ id: 'c1', currentSessionId: 'session-one', backend: 'antigravity',
+    cliProfileId: 'antigravity-profile', model: 'gemini-3.8-flash', effort: 'low', messages: [], messageQueue: [] }));
+  await Store.load('c1');
+  const attachmentId = Store.getState('c1').pendingAttachments[0].id;
+  const pending = Store.ocrAttachment('c1', attachmentId);
+  if (change === 'remove') Store.removeAttachment('c1', attachmentId);
+  if (change === 'clear') Store.clearPendingAttachments('c1');
+  if (change === 'profile') Store.setComposerCliProfile('c1', 'replacement', 'codex');
+  if (change === 'model') Store.setComposerModel('c1', 'different-model');
+  if (change === 'effort') Store.setComposerEffort('c1', 'high');
+  if (change === 'reset') {
+    api.fetch.mockResolvedValueOnce(makeResponse({}));
+    api.fetch.mockResolvedValueOnce(makeResponse({ id: 'c1', currentSessionId: 'session-two', backend: 'antigravity',
+      cliProfileId: 'antigravity-profile', model: 'gemini-3.8-flash', effort: 'low', messages: [], messageQueue: [] }));
+    expect(await Store.reset('c1')).toBe(true);
+  }
+  Store.setInput('c1', 'newer draft');
+  resolveOcr({ markdown: 'late OCR', recoveryMessage: { id: 'late-recovery', role: 'system', content: 'late recovery', timestamp: '' } });
+  expect(await pending).toBeNull();
+  const state = Store.getState('c1');
+  expect(state.input).toBe('newer draft');
+  expect(state.messages.some((message: any) => message.id === 'late-recovery')).toBe(false);
+  if (change === 'profile') expect(state.composerCliProfileId).toBe('replacement');
+  if (change === 'model') expect(state.composerModel).toBe('different-model');
+  if (change === 'effort') expect(state.composerEffort).toBe('high');
+});
+
+test('owned desktop OCR preserves newer draft and reuses its cache without another request', async () => {
+  localStorage.clear();
+  const Store = (window as any).StreamStore;
+  const api = (global as any).AgentApi;
+  let resolveOcr!: (response: unknown) => void;
+  api.conv = { ocrAttachment: jest.fn(() => new Promise(resolve => { resolveOcr = resolve; })) };
+  localStorage.setItem('ac:v2:draft:c1', JSON.stringify({ text: 'original draft', attachments: [{
+    name: 'image.png', path: '/tmp/artifacts/c1/image.png', kind: 'image', size: 123,
+  }] }));
+  api.fetch.mockResolvedValueOnce(makeResponse({ id: 'c1', currentSessionId: 'session-one', backend: 'antigravity',
+    cliProfileId: 'antigravity-profile', model: 'gemini-3.8-flash', effort: 'low', messages: [], messageQueue: [] }));
+  await Store.load('c1');
+  const attachmentId = Store.getState('c1').pendingAttachments[0].id;
+  const pending = Store.ocrAttachment('c1', attachmentId);
+  Store.setInput('c1', 'newer draft'); resolveOcr({ markdown: 'owned OCR' });
+  expect(await pending).toBe('owned OCR');
+  expect(Store.getState('c1').input).toBe('newer draft');
+  expect(await Store.ocrAttachment('c1', attachmentId)).toBe('owned OCR');
+  expect(api.conv.ocrAttachment).toHaveBeenCalledTimes(1);
+});
+
+test.each([false, true])('retired desktop OCR restores explicit retry only after its old request settles (reset fails=%s)', async failed => {
+  localStorage.clear();
+  const Store = (window as any).StreamStore, api = (global as any).AgentApi;
+  let resolveOcr!: (response: unknown) => void;
+  api.conv = { ocrAttachment: jest.fn().mockImplementationOnce(() => new Promise(resolve => { resolveOcr = resolve; }))
+    .mockResolvedValueOnce({ markdown: 'fresh OCR' }) };
+  localStorage.setItem('ac:v2:draft:c1', JSON.stringify({ text: '', attachments: [{
+    name: 'image.png', path: '/tmp/artifacts/c1/image.png', kind: 'image', size: 123,
+  }] }));
+  const conversation = { id: 'c1', currentSessionId: 'session-one', backend: 'antigravity', cliProfileId: 'native-profile', messages: [], messageQueue: [] };
+  api.fetch.mockResolvedValueOnce(makeResponse(conversation)); await Store.load('c1');
+  const attachmentId = Store.getState('c1').pendingAttachments[0].id;
+  const old = Store.ocrAttachment('c1', attachmentId);
+  if (failed) api.fetch.mockRejectedValueOnce(new Error('reset failed'));
+  else { api.fetch.mockResolvedValueOnce(makeResponse({})); api.fetch.mockResolvedValueOnce(makeResponse({ ...conversation, currentSessionId: 'session-two' })); }
+  expect(await Store.reset('c1')).toBe(!failed);
+  await expect(Store.ocrAttachment('c1', attachmentId)).rejects.toThrow('already in progress');
+  resolveOcr({ markdown: 'retired OCR' }); expect(await old).toBeNull();
+  expect(Store.getState('c1').pendingAttachments[0].ocrStatus).toBe('idle');
+  expect(await Store.ocrAttachment('c1', attachmentId)).toBe('fresh OCR');
+  expect(api.conv.ocrAttachment).toHaveBeenCalledTimes(2);
+});
+
+test.each(['archive', 'selection'])('late desktop OCR failure cannot restore an %s owner', async change => {
+  localStorage.clear();
+  const Store = (window as any).StreamStore, api = (global as any).AgentApi;
+  let rejectOcr!: (error: Error) => void;
+  api.conv = { ocrAttachment: jest.fn(() => new Promise((_resolve, reject) => { rejectOcr = reject; })) };
+  localStorage.setItem('ac:v2:draft:c1', JSON.stringify({ text: 'draft', attachments: [{
+    name: 'image.png', path: '/tmp/artifacts/c1/image.png', kind: 'image', size: 123,
+  }] }));
+  api.fetch.mockResolvedValueOnce(makeResponse({ id: 'c1', currentSessionId: 'session-one', backend: 'antigravity', messages: [], messageQueue: [] }));
+  await Store.load('c1'); const attachmentId = Store.getState('c1').pendingAttachments[0].id;
+  const pending = Store.ocrAttachment('c1', attachmentId);
+  if (change === 'archive') { api.fetch.mockResolvedValueOnce(makeResponse({})); expect(await Store.archive('c1')).toBe(true); }
+  else Store.setComposerModel('c1', 'new-model');
+  rejectOcr(new Error('retired OCR failure')); expect(await pending).toBeNull();
+  if (change === 'archive') expect(Store.getState('c1')).toBeNull();
+  else expect(Store.getState('c1').pendingAttachments[0]).toMatchObject({ ocrStatus: 'idle', ocrError: null });
 });
 
 test.each([false, true])('late initial history preserves replayed delegated work (completed: %s)', async completed => {
