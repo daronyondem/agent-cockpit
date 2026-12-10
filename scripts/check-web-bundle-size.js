@@ -8,8 +8,8 @@ const DEFAULT_BUILD_DIR = path.join(ROOT, 'public', 'v2-built');
 const KIB = 1024;
 
 const DEFAULT_BUDGETS = {
-  // A30/A42/A43 read-only session preview/cards and Welcome Antigravity check measure 945.2 KiB.
-  totalJs: 945.5 * KIB,
+  // DOMPurify 3.5.1 security update adds 1.4 KiB to markdown-vendor (946.6 KiB total).
+  totalJs: 947 * KIB,
   totalCss: 230 * KIB,
   maxJsAsset: 230 * KIB,
   maxCssAsset: 230 * KIB,

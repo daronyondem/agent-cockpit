@@ -254,17 +254,22 @@ Release preparation audits both the root and mobile package locks. Updates must
 preserve the selected Copilot SDK protocol version and the Node >=22.12.0 floor;
 do not accept audit suggestions that downgrade the SDK, Jest or ESLint.
 
-The v0.4.167 dependency set uses Express 4.22.3, Multer 2.5.0, Vite 8.1.6 in
-both package roots, and follow-redirects 1.16.2. Root npm overrides retain
-`basic-ftp:6.2.3` and `js-yaml:4.3.2`, and apply these security floors:
+The v0.4.177 dependency set uses Express 4.22.3, Multer 2.5.0, DOMPurify 3.5.1
+in both package roots, fast-xml-parser 5.12.1, ws 8.23.2, Vite 8.1.6 in both
+package roots, and follow-redirects 1.16.2. Root npm overrides retain
+`js-yaml:4.3.2` and apply these security floors:
 
 | Override | Version | Purpose |
 | --- | --- | --- |
+| `basic-ftp` | 6.2.6 | MLSD directory-listing prototype-key denial-of-service fix under PM2's proxy dependency tree. |
+| `cross-spawn@>=7.0.0 <8.0.0` | 7.1.2 | Windows batch/argument command-injection fixes across build/test process helpers. |
 | `qs` | 6.16.1 | Request/query serialization denial-of-service fix. |
 | `body-parser` | 1.20.9 | Compressed request-body teardown fix; Express's exact dependency otherwise retains an older parser. |
+| `test-exclude@>=6.0.0 <8.0.0` | 7.0.2 | Moves Jest's Istanbul exclude matcher off vulnerable `glob` 7.x onto `glob` 10+/14.x and `minimatch` 10+/11.x. |
+| `ws` | `$ws` (8.23.2) | Unbounded pong memory-exhaustion fix, including PM2's transitive `ws` dependency. |
 | `zod` | 4.6.6 | Oversized constrained-collection validation fix, including the dependency of pinned Copilot SDK 1.0.28. |
-| `glob@>=9.0.0 <15.0.0` | 14.0.2 | Filesystem traversal cancellation fix in test tooling; retain unaffected older glob branches. |
-| `minimatch@>=7.0.0 <12.0.0` | 11.0.1 | Pattern amplification fix in lint/test tooling; retain unaffected older minimatch branches. |
+| `glob@>=9.0.0 <15.0.0` | 14.0.9 | `braceExpandMax` and braced-root `ignore` fixes in test tooling while retaining CommonJS/ESM entrypoints. |
+| `minimatch@>=7.0.0 <12.0.0` | 11.0.12 | Wildcard `mergeRows` amplification and `escape()` fixes in lint/test tooling while retaining unaffected older major branches. |
 
 The glob/minimatch replacements retain CommonJS and ESM entrypoints and support
 the application's Node floor. Validate the full test suite, lint, coverage,

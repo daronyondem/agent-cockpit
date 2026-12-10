@@ -13,7 +13,7 @@
   },
   "dependencies": {
     "@vitejs/plugin-react": "^6.0.1",
-    "dompurify": "^3.4.2",
+    "dompurify": "^3.5.1",
     "marked": "^18.0.3",
     "react": "^19.2.5",
     "react-dom": "^19.2.5",
