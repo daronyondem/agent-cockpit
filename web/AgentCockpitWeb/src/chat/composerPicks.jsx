@@ -1,5 +1,5 @@
 import React from 'react';
-import { hasRequiredCliProfileConfig } from '../../../../src/contracts/cliProfiles';
+import { ANTIGRAVITY_UNAVAILABLE_REASON, hasRequiredCliProfileConfig, isCliProfileAutomaticDefaultEligible, isCliProfileRuntimeImplemented } from '../../../../src/contracts/cliProfiles';
 import { useProfileBackends } from '../useProfileBackends.js';
 import { StreamStore } from '../streamStore.js';
 import { Ico } from '../icons.jsx';
@@ -11,68 +11,86 @@ import { backendIdForProfile, cliHarnessForBackend, isClaudeBackend } from './ch
    Each chip wraps a transparent native <select> so we get native dropdown
    UX, keyboard/a11y for free, and the chip's styled shell. */
 export default function ComposerPicks({ convId, backends, cliProfiles, onProfileMetadata, composerCliProfileId, composerBackend, composerModel, composerEffort, composerClaudeCodeMode, composerServiceTier, profileLocked, disabled }){
-  const activeProfiles = Array.isArray(cliProfiles) ? cliProfiles.filter(p => p && !p.disabled && (hasRequiredCliProfileConfig(p) || p.id === composerCliProfileId)) : [];
+  const activeProfiles = (cliProfiles || []).filter(p => p && (p.id === composerCliProfileId
+    || (isCliProfileRuntimeImplemented(p) && !p.disabled && hasRequiredCliProfileConfig(p))));
   const exactProfile = activeProfiles.find(p => p.id === composerCliProfileId) || null;
-  const canRepairMissingProfile = profileLocked && !!composerCliProfileId && !exactProfile;
+  const invalidAntigravityProfile = exactProfile?.harness === 'antigravity' && !hasRequiredCliProfileConfig(exactProfile);
+  const canRepairMissingProfile = profileLocked && !!composerCliProfileId && (!exactProfile || exactProfile.disabled || invalidAntigravityProfile);
   const canChangeProfile = !profileLocked || canRepairMissingProfile;
+  const canInferProfile = canChangeProfile && !composerCliProfileId
+    && isCliProfileAutomaticDefaultEligible({ harness: composerBackend });
+  const inferredProfiles = activeProfiles.filter(isCliProfileAutomaticDefaultEligible);
   const selectedProfile = exactProfile
-    || (canChangeProfile && composerBackend ? activeProfiles.find(p => p.harness === cliHarnessForBackend(composerBackend)) : null)
-    || (canChangeProfile && activeProfiles.length === 1 ? activeProfiles[0] : null)
+    || (canInferProfile && composerBackend ? inferredProfiles.find(p => p.harness === cliHarnessForBackend(composerBackend)) : null)
+    || (canInferProfile && inferredProfiles.length === 1 ? inferredProfiles[0] : null)
     || null;
   const selectedProfileId = selectedProfile ? selectedProfile.id : null;
-  const selectedProfileKey = JSON.stringify(selectedProfile);
+  const baselineProfileKey = JSON.stringify([selectedProfile, null]);
+  const catalogModel = selectedProfile?.harness === 'antigravity' ? composerModel : undefined;
+  const selectedProfileKey = JSON.stringify([selectedProfile, catalogModel || null]);
   const effectiveBackendId = selectedProfile
     ? backendIdForProfile(selectedProfile)
     : composerBackend;
+  const runtimeImplemented = isCliProfileRuntimeImplemented(selectedProfile || { harness: effectiveBackendId })
+    && !selectedProfile?.disabled && !invalidAntigravityProfile && !(composerCliProfileId && !exactProfile);
   const [catalogs, loadProfileBackend] = useProfileBackends();
-  const profileBackend = catalogs[selectedProfileKey];
+  const discoveredBackend = runtimeImplemented ? catalogs[baselineProfileKey] : null;
+  const profileBackend = effectiveBackendId === 'antigravity' && discoveredBackend?.id !== effectiveBackendId ? null : discoveredBackend;
+  const effortBackend = catalogModel ? catalogs[selectedProfileKey] : profileBackend;
   React.useEffect(() => {
-    if (!selectedProfileId) return;
-    loadProfileBackend(selectedProfileId, selectedProfileKey);
+    if (!selectedProfileId || !runtimeImplemented) return;
+    loadProfileBackend(selectedProfileId, baselineProfileKey);
+    if (catalogModel) loadProfileBackend(selectedProfileId, selectedProfileKey, false, catalogModel);
     if (selectedProfile?.harness !== 'copilot') return;
     const refresh = () => loadProfileBackend(selectedProfileId, selectedProfileKey, true);
     const timer = window.setInterval(refresh, 60_000);
     window.addEventListener('focus', refresh);
     return () => { window.clearInterval(timer); window.removeEventListener('focus', refresh); };
-  }, [selectedProfileId, selectedProfileKey, selectedProfile?.harness, loadProfileBackend]);
+  }, [selectedProfileId, baselineProfileKey, selectedProfileKey, catalogModel, selectedProfile?.harness, runtimeImplemented, loadProfileBackend]);
   React.useEffect(() => {
     onProfileMetadata?.({ profileId: selectedProfileId, backend: profileBackend || null });
   }, [selectedProfileId, profileBackend, onProfileMetadata]);
   React.useEffect(() => {
-    if (!canChangeProfile || !selectedProfileId || !effectiveBackendId) return;
+    if (!runtimeImplemented || !canChangeProfile || !selectedProfileId || !effectiveBackendId) return;
     if (composerCliProfileId !== selectedProfileId || composerBackend !== effectiveBackendId) {
       StreamStore.setComposerCliProfile(convId, selectedProfileId, effectiveBackendId);
     }
-  }, [convId, canChangeProfile, selectedProfileId, effectiveBackendId, composerCliProfileId, composerBackend]);
+  }, [convId, canChangeProfile, selectedProfileId, effectiveBackendId, composerCliProfileId, composerBackend, runtimeImplemented]);
 
-  const profileMetadataPending = !!selectedProfileId && !Object.hasOwn(catalogs, selectedProfileKey);
-  const backend = (!profileMetadataPending && selectedProfile && profileBackend && profileBackend.id === effectiveBackendId)
+  const profileMetadataPending = runtimeImplemented && !!selectedProfileId && !Object.hasOwn(catalogs, baselineProfileKey);
+  const effortMetadataPending = !!catalogModel && !Object.hasOwn(catalogs, selectedProfileKey);
+  const backend = !runtimeImplemented ? null : (!profileMetadataPending && selectedProfile && profileBackend && profileBackend.id === effectiveBackendId)
     ? profileBackend
-    : (backends.find(b => b.id === effectiveBackendId) || null);
+    : (effectiveBackendId === 'antigravity' ? null : (backends.find(b => b.id === effectiveBackendId) || null));
   const backendModels = (backend && Array.isArray(backend.models)) ? backend.models : [];
-  const cortexCatalogUnavailable = effectiveBackendId === 'cortex-code' && (profileMetadataPending || !backendModels.length);
+  const nativeCatalog = effectiveBackendId === 'cortex-code' || effectiveBackendId === 'antigravity';
+  const nativeCatalogUnavailable = nativeCatalog && (profileMetadataPending || !backendModels.length);
   const modelFromCatalog = backendModels.find(m => m.id === composerModel) || null;
   const fallbackModel = profileMetadataPending
     ? null
     : (backendModels.find(m => m.default) || backendModels[0] || null);
   const unavailableModel = effectiveBackendId === 'copilot' && !profileMetadataPending && composerModel && !modelFromCatalog;
-  const pendingModel = (profileMetadataPending || effectiveBackendId === 'cortex-code' || unavailableModel) && composerModel
+  const retainModel = !runtimeImplemented || profileMetadataPending || nativeCatalog || unavailableModel;
+  const pendingModel = retainModel && composerModel
     ? { id: composerModel, label: composerModel + (unavailableModel ? ' (unavailable)' : '') }
     : null;
   const model = modelFromCatalog
     || pendingModel
     || fallbackModel
     || null;
-  const modelOptions = (profileMetadataPending || effectiveBackendId === 'cortex-code' || unavailableModel) && !modelFromCatalog && pendingModel
-    ? [{ value: pendingModel.id, label: modelDisplayLabel(pendingModel), disabled: true }]
+  const modelOptions = !modelFromCatalog && pendingModel
+    ? [{ value: pendingModel.id, label: runtimeImplemented ? modelDisplayLabel(pendingModel) : pendingModel.id, disabled: true }]
     : backendModels.map(m => ({ value: m.id, label: modelDisplayLabel(m) + costTierDot(m.costTier) }));
   if (!profileMetadataPending && pendingModel && !modelFromCatalog) modelOptions.push(...backendModels.map(m => ({ value: m.id, label: modelDisplayLabel(m) })));
   const backendId = backend ? backend.id : null;
   const modelId = model ? model.id : null;
-  const effortLevels = (model && Array.isArray(model.supportedEffortLevels)) ? model.supportedEffortLevels : [];
-  const cortexEffortUnavailable = effectiveBackendId === 'cortex-code' && (cortexCatalogUnavailable || !modelFromCatalog);
-  const savedEffort = effectiveBackendId === 'cortex-code' && composerEffort && !effortLevels.includes(composerEffort);
-  const effort = savedEffort || effortLevels.includes(composerEffort)
+  const effortModel = effectiveBackendId === 'antigravity'
+    ? (effortBackend?.id === effectiveBackendId ? effortBackend.models?.find(m => m.id === modelId) : null)
+    : model;
+  const effortLevels = (effortModel && Array.isArray(effortModel.supportedEffortLevels)) ? effortModel.supportedEffortLevels : [];
+  const nativeEffortUnavailable = nativeCatalog && (nativeCatalogUnavailable || !modelFromCatalog || effortMetadataPending || !effortModel);
+  const savedEffort = (!runtimeImplemented || nativeCatalog) && composerEffort && !effortLevels.includes(composerEffort);
+  const effort = effectiveBackendId === 'antigravity' || savedEffort || effortLevels.includes(composerEffort)
     ? composerEffort
     : (effortLevels.includes('high') ? 'high' : (effortLevels[0] || null));
   const claudeCodeModeSupported = isClaudeBackend(effectiveBackendId) && effortLevels.includes('xhigh');
@@ -83,43 +101,45 @@ export default function ComposerPicks({ convId, backends, cliProfiles, onProfile
       invalidated the chosen model), push the reconciled value back down so
      the next send uses a valid pair. */
   React.useEffect(() => {
-    if (profileMetadataPending || cortexCatalogUnavailable) return;
+    if (!runtimeImplemented || profileMetadataPending || nativeCatalogUnavailable) return;
     if (backendId && modelId && composerModel !== modelId) {
       StreamStore.setComposerModel(convId, modelId);
     }
-  }, [convId, backendId, modelId, composerModel, profileMetadataPending, cortexCatalogUnavailable]);
+  }, [convId, backendId, modelId, composerModel, profileMetadataPending, nativeCatalogUnavailable, runtimeImplemented]);
   React.useEffect(() => {
-    if (profileMetadataPending || cortexEffortUnavailable || savedEffort) return;
+    if (effectiveBackendId === 'antigravity' || !runtimeImplemented || profileMetadataPending || nativeEffortUnavailable || savedEffort) return;
     if (effort !== composerEffort) {
       StreamStore.setComposerEffort(convId, effort);
     }
-  }, [convId, effort, composerEffort, profileMetadataPending, cortexEffortUnavailable, savedEffort]);
+  }, [convId, effort, composerEffort, profileMetadataPending, nativeEffortUnavailable, savedEffort, runtimeImplemented, effectiveBackendId]);
   React.useEffect(() => {
-    if (profileMetadataPending) return;
+    if (!runtimeImplemented || profileMetadataPending) return;
     if (!claudeCodeModeSupported && composerClaudeCodeMode) {
       StreamStore.setComposerClaudeCodeMode(convId, null);
     }
-  }, [convId, claudeCodeModeSupported, composerClaudeCodeMode, profileMetadataPending]);
+  }, [convId, claudeCodeModeSupported, composerClaudeCodeMode, profileMetadataPending, runtimeImplemented]);
 
-  if (backends.length === 0) return <span className="picks"/>;
+  if (backends.length === 0 && runtimeImplemented && !activeProfiles.length && !composerModel) return <span className="picks"/>;
 
   return (
     <span className="picks">
+      {!runtimeImplemented ? <span role="status" className="u-dim">{selectedProfile?.disabled ? 'Saved CLI profile is disabled. Choose an enabled replacement.' : composerCliProfileId && !exactProfile ? 'Saved CLI profile is missing. Choose a replacement.' : invalidAntigravityProfile ? 'Saved Antigravity profile requires shared terminal login. Update it in Settings or choose a replacement.' : ANTIGRAVITY_UNAVAILABLE_REASON}</span> : null}
       {effectiveBackendId === 'cortex-code' && (profileMetadataPending || !backendModels.length) ? <span role="status" className="u-dim">{profileMetadataPending ? 'Loading CoCo models…' : 'CoCo models unavailable. Save the connection and check Cortex login in Settings.'}</span> : null}
+      {runtimeImplemented && effectiveBackendId === 'antigravity' && nativeCatalogUnavailable ? <span role="status" className="u-dim">{profileMetadataPending ? 'Loading Antigravity models...' : 'Antigravity models unavailable. Check login in Settings. Runtime availability is verified on the server.'}</span> : null}
       {activeProfiles.length > 0 ? (
         <PickChip
           label="Profile"
-          value={selectedProfile ? selectedProfile.name : 'Select profile'}
+          value={selectedProfile ? selectedProfile.name + (runtimeImplemented ? '' : ' (unavailable)') : 'Select profile'}
           disabled={disabled || !canChangeProfile}
           options={[
             ...(!selectedProfile ? [{ value: '', label: 'Select profile', disabled: true }] : []),
-            ...activeProfiles.map(p => ({ value: p.id, label: p.name, disabled: !hasRequiredCliProfileConfig(p) })),
+            ...activeProfiles.map(p => ({ value: p.id, label: p.name + (p.disabled || !isCliProfileRuntimeImplemented(p) ? ' (unavailable)' : ''), disabled: p.disabled || !isCliProfileRuntimeImplemented(p) || !hasRequiredCliProfileConfig(p) })),
           ]}
           currentValue={selectedProfile ? selectedProfile.id : ''}
           icon={selectedProfile ? <BackendInlineIcon backends={backends} backendId={effectiveBackendId}/> : null}
           onChange={v => {
             const profile = activeProfiles.find(p => p.id === v);
-            if (profile && hasRequiredCliProfileConfig(profile)) {
+            if (profile && !profile.disabled && isCliProfileRuntimeImplemented(profile) && hasRequiredCliProfileConfig(profile)) {
               const nextBackend = backendIdForProfile(profile);
               StreamStore.setComposerCliProfile(convId, profile.id, nextBackend);
             }
@@ -130,7 +150,7 @@ export default function ComposerPicks({ convId, backends, cliProfiles, onProfile
         <PickChip
           label="Backend"
           value={backend ? backend.label : (composerBackend || '—')}
-          disabled={disabled || profileLocked}
+          disabled={disabled || profileLocked || !runtimeImplemented}
           options={backends.map(b => ({ value: b.id, label: b.label }))}
           currentValue={backend ? backend.id : ''}
           icon={backend ? <BackendInlineIcon backends={backends} backendId={backend.id}/> : null}
@@ -141,8 +161,8 @@ export default function ComposerPicks({ convId, backends, cliProfiles, onProfile
       {modelOptions.length > 0 ? (
         <PickChip
           label="Model"
-          value={model ? modelDisplayLabel(model) : (composerModel ? modelDisplayLabel(composerModel) : '—')}
-          disabled={disabled || (profileMetadataPending && !modelFromCatalog)}
+          value={!runtimeImplemented ? composerModel : (model ? modelDisplayLabel(model) : (composerModel ? modelDisplayLabel(composerModel) : '—'))}
+          disabled={disabled || !runtimeImplemented || (profileMetadataPending && !modelFromCatalog)}
           options={modelOptions}
           currentValue={model ? model.id : ''}
           onChange={v => StreamStore.setComposerModel(convId, v)}
@@ -153,9 +173,10 @@ export default function ComposerPicks({ convId, backends, cliProfiles, onProfile
       {effortLevels.length > 0 || savedEffort ? (
         <PickChip
           label="Effort"
-          value={effort || '—'}
-          disabled={disabled || cortexEffortUnavailable}
+          value={effort || (effectiveBackendId === 'antigravity' ? 'Runtime default' : '—')}
+          disabled={disabled || !runtimeImplemented || nativeEffortUnavailable}
           options={[
+            ...(effectiveBackendId === 'antigravity' ? [{ value: '', label: 'Runtime default' }] : []),
             ...(savedEffort ? [{ value: composerEffort, label: composerEffort + ' (saved)', disabled: true }] : []),
             ...effortLevels.map(lv => ({ value: lv, label: lv[0].toUpperCase() + lv.slice(1) })),
           ]}
@@ -164,7 +185,7 @@ export default function ComposerPicks({ convId, backends, cliProfiles, onProfile
           title="Adaptive reasoning effort"
         />
       ) : null}
-      {effectiveBackendId === 'cortex-code' && !cortexCatalogUnavailable && composerModel && !modelFromCatalog ? <span className="u-dim">Choose a current model to change effort.</span> : null}
+      {nativeCatalog && !nativeCatalogUnavailable && composerModel && !modelFromCatalog ? <span className="u-dim">Choose a current model to change effort.</span> : null}
       {claudeCodeModeSupported ? (
         <PickChip
           label="Mode"

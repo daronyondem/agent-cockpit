@@ -13,6 +13,7 @@ export function InteractionCard(props: {
 }) {
   const allowPlanFeedback = checkBackendRoleEligibility(props.backend, { role: 'planRevision' }).ok;
   if (props.interaction.kind === 'plan') {
+    if (props.backend?.id === 'antigravity') return null;
     return (
       <section className="interaction-card">
         <strong>Plan Approval</strong>

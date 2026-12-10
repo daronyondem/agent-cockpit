@@ -2,10 +2,16 @@
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { loadFrontendModule } from './mobileModuleLoader';
-import { hasRequiredCliProfileConfig } from '../src/contracts/cliProfiles';
+import { ANTIGRAVITY_UNAVAILABLE_REASON, hasRequiredCliProfileConfig, isCliProfileAutomaticDefaultEligible, isCliProfileRuntimeImplemented } from '../src/contracts/cliProfiles';
 const catalog = require('../web/AgentCockpitWeb/src/profileCatalog.js');
 const projection = require('../web/AgentCockpitWeb/src/screens/processorProfiles');
 const configField = require('../web/AgentCockpitWeb/src/screens/cliProfileConfigDir.js');
+const actions = require('../web/AgentCockpitWeb/src/screens/useCliProfileActionState.js');
+const antigravitySettings = loadFrontendModule('web/AgentCockpitWeb/src/screens/antigravitySettings.jsx', {
+  react: require('react'), 'react/jsx-runtime': require('react/jsx-runtime'), '../profileCatalog.js': catalog,
+  './cliProfileAuthState.js': require('../web/AgentCockpitWeb/src/screens/cliProfileAuthState.js'),
+  './useCliProfileActionState.js': actions,
+});
 const api = { settings: { get: jest.fn(), backends: jest.fn(), save: jest.fn(), usageStats: jest.fn(), usagePricing: jest.fn(),
   cortexConnections: jest.fn(), testCliProfile: jest.fn(), startCliProfileAuth: jest.fn(),
 } };
@@ -16,9 +22,11 @@ const { SettingsScreen } = loadFrontendModule('web/AgentCockpitWeb/src/screens/s
   react: { ...require('react'), lazy: (load: () => unknown) => String(load).includes('cortexSetup') ? CortexSetup : () => null }, 'react/jsx-runtime': require('react/jsx-runtime'),
   '../profileCatalog.js': catalog, './processorProfiles': projection, './cliProfileConfigDir.js': configField,
   './cliProfileAuthState.js': require('../web/AgentCockpitWeb/src/screens/cliProfileAuthState.js'),
+  './antigravitySettings.jsx': antigravitySettings,
+  './useCliProfileActionState.js': actions,
   './usageStats.js': require('../web/AgentCockpitWeb/src/screens/usageStats.js'),
   '../../../../src/contracts/usagePresentation': require('../src/contracts/usagePresentation'),
-  '../../../../src/contracts/cliProfiles': { hasRequiredCliProfileConfig }, '../useProfileBackends.js': { useProfileBackends: () => [{}, () => {}] },
+  '../../../../src/contracts/cliProfiles': { ANTIGRAVITY_UNAVAILABLE_REASON, hasRequiredCliProfileConfig, isCliProfileAutomaticDefaultEligible, isCliProfileRuntimeImplemented }, '../useProfileBackends.js': { useProfileBackends: () => [{}, () => {}] },
   '../api.js': { AgentApi: api }, '../icons.jsx': { Ico: new Proxy({}, { get: () => () => null }) },
   '../tooltip.jsx': { Tip: ({ children }: any) => children }, '../dialog.jsx': { useDialog: () => ({ alert: jest.fn() }) },
   '../toast.jsx': { useToasts: () => ({ success: jest.fn() }) }, '../cliUpdateStore.js': { CliUpdateStore: {

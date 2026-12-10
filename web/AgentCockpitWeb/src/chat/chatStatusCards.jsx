@@ -141,6 +141,7 @@ export function InteractionCard({ convId, interaction, respondPending, backend }
   if (!interaction) return null;
   const allowPlanFeedback = checkBackendRoleEligibility(backend, { role: 'planRevision' }).ok;
   if (interaction.type === 'planApproval') {
+    if (backend?.id === 'antigravity') return null;
     return <PlanApprovalCard key={(interaction.decisionId || '') + ':' + interaction.planContent} convId={convId} decisionId={interaction.decisionId} planContent={interaction.planContent} respondPending={respondPending} allowFeedback={allowPlanFeedback}/>;
   }
   if (interaction.type === 'userQuestion') {
@@ -211,7 +212,7 @@ function QuestionCard({ convId, decisionId, question, options, allowFreeform, re
     StreamStore.respond(convId, text.trim(), decisionId);
   }
   function pick(label){
-    if (allowFreeform === false) { StreamStore.respond(convId, label); return; }
+    if (allowFreeform === false) { StreamStore.respond(convId, label, decisionId); return; }
     setText(label);
     if (inputRef.current) inputRef.current.focus();
   }

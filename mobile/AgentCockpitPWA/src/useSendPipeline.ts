@@ -252,7 +252,9 @@ export function useSendPipeline(options: UseSendPipelineOptions) {
         backend: options.selectedBackend,
         cliProfileId: options.selectedCliProfileId,
         model: options.selectedModel,
-        effort: runtimeSelection.backend === 'copilot' ? options.selectedEffort ?? null : options.selectedEffort,
+        effort: runtimeSelection.backend === 'copilot'
+          || (runtimeSelection.backend === 'antigravity' && conversation.effort !== undefined)
+          ? options.selectedEffort ?? null : options.selectedEffort,
         claudeCodeMode: options.claudeCodeModeForRequest,
         serviceTier: options.serviceTierEnabled ? options.selectedServiceTier : undefined,
       });
@@ -298,9 +300,17 @@ export function useSendPipeline(options: UseSendPipelineOptions) {
     attachmentsSnapshot: PendingAttachment[],
     restoreDraftOnFailure: boolean,
   ) {
-    if (restoreDraftOnFailure) {
-      options.setDraft(message.content);
-      options.setPendingAttachments(attachmentsSnapshot);
+    if (restoreDraftOnFailure && options.activeConversationRef.current?.id === conversation.id) {
+      const currentDraft = latest.current.draft;
+      const hasNewerDraft = Boolean(currentDraft && currentDraft !== options.draft && currentDraft !== message.content);
+      options.setDraft(hasNewerDraft ? currentDraft : message.content);
+      const currentAtts = latest.current.pendingAttachments;
+      if (!currentAtts.length || currentAtts === options.pendingAttachments) {
+        options.setPendingAttachments(attachmentsSnapshot);
+      } else {
+        const snapshotIds = new Set(attachmentsSnapshot.map((item) => item.id));
+        options.setPendingAttachments([...attachmentsSnapshot, ...currentAtts.filter((item) => !snapshotIds.has(item.id))]);
+      }
     }
     options.setActiveConversation((current) => {
       if (!current || current.id !== conversation.id) return current;

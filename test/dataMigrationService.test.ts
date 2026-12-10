@@ -24,6 +24,25 @@ afterEach(async () => {
 });
 
 describe('DataMigrationService', () => {
+  test('imported Antigravity metadata remains unavailable even when a config directory exists', async () => {
+    const dataRoot = path.join(tmpDir, 'antigravity-data');
+    const configDir = path.join(dataRoot, 'cli-profiles', 'antigravity');
+    await fsp.mkdir(path.join(dataRoot, 'chat'), { recursive: true });
+    await fsp.mkdir(configDir, { recursive: true });
+    await fsp.writeFile(path.join(dataRoot, 'chat', 'settings.json'), JSON.stringify({
+      cliProfiles: [{ id: 'saved-antigravity', name: 'Saved Antigravity', harness: 'antigravity',
+        authMode: 'account', configDir, command: '/must-not-run/agy', createdAt: '', updatedAt: '' }],
+    }));
+    const result = await new DataMigrationService({ dataRoot, appVersion: 'test' }).runPostImportChecks();
+    expect(result.tools.cliProfiles[0]).toMatchObject({
+      status: 'warning',
+      detail: configDir,
+      message: expect.stringMatching(/shared terminal authentication without a separate configDir/),
+    });
+    expect(result.tools.cliProfiles[0].message).toContain('separate directories do not isolate OS keyring credentials');
+    expect(result.tools.cliProfiles[0].message).toContain('Authentication has not been checked; run Check login');
+  });
+
   test('full-bundle import preserves unavailable processor selections through normalized reads', async () => {
     const sourceRoot = path.join(tmpDir, 'source'); const destinationRoot = path.join(tmpDir, 'destination');
     await fsp.mkdir(path.join(sourceRoot, 'chat'), { recursive: true });

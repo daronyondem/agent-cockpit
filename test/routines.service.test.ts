@@ -308,6 +308,28 @@ describe('RoutinesService', () => {
     expect(draft?.lastRun).toBeUndefined();
   });
 
+  test('scheduler does not count an overdue active routine as another start', async () => {
+    let now = new Date('2026-06-03T16:00:00.000Z');
+    service = new RoutinesService({ chatService, backendRegistry, notifier, now: () => now });
+    const hash = workspaceHash(workspacePath);
+    await service.ensureWorkspace(hash);
+    await writeRoutine(hash, service, {
+      id: 'held-routine', title: 'Held Routine', state: 'enabled',
+      trigger: { type: 'schedule', intervalMinutes: 1 },
+    });
+    let release!: () => void;
+    const held = new Promise<void>(resolve => { release = resolve; });
+    mockBackend.setOneShotImpl(async () => { await held; return 'ok'; });
+    const active = service.runRoutine(hash, 'held-routine', { source: 'manual' });
+    try {
+      await eventually(async () => { expect(mockBackend._oneShotCalls).toHaveLength(1); });
+      now = new Date(now.getTime() + 2 * 60_000);
+      expect(await new RoutinesScheduler({ service }).tick()).toBe(0);
+      expect(mockBackend._oneShotCalls).toHaveLength(1);
+      expect(service.isRunning(hash, 'held-routine')).toBe(true);
+    } finally { release(); await active; }
+  });
+
   test('Telegram notifier sends a bounded plain-text request', async () => {
     const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValue({
       ok: true,

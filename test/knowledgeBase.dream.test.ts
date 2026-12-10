@@ -1036,11 +1036,15 @@ describe('KbDreamService', () => {
 
   // ── Parse-failure retry + debug logging ───────────────────────────────
 
-  test.each(['CLI cancellation', 'empty output', 'parse warning', 'schema warning', 'invalid items only'])('a no-retry harness preserves pending entries after %s', async failure => {
+  test.each(['CLI cancellation', 'empty output', 'empty operations', 'parse warning', 'schema warning', 'invalid items only'])('a no-retry harness preserves pending entries after %s', async failure => {
     Object.assign(mockAdapter, { allowAutomaticOneShotRetry: false });
     mockDb.listNeedsSynthesisEntryIds.mockReturnValue(['entry-1']); mockDb.listTopicSummaries.mockReturnValue([]);
     if (failure === 'CLI cancellation') mockAdapter.runOneShot.mockRejectedValueOnce(new Error('Cortex background work cancelled.'));
     else if (failure === 'empty output') mockAdapter.runOneShot.mockResolvedValueOnce('  ');
+    else if (failure === 'empty operations') {
+      mockAdapter.runOneShot.mockResolvedValueOnce('{"operations":[]}');
+      (dreamOpsMod.parseDreamOutput as jest.Mock).mockReturnValueOnce({ operations: [], warnings: [] });
+    }
     else {
       mockAdapter.runOneShot.mockResolvedValueOnce('malformed response');
       (dreamOpsMod.parseDreamOutput as jest.Mock).mockReturnValueOnce({ operations: [], warnings: [

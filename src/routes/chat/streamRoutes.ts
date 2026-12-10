@@ -3,10 +3,12 @@ import path from 'path';
 import { csrfGuard } from '../../middleware/csrf';
 import type { ChatService } from '../../services/chatService';
 import type { BackendRegistry } from '../../services/backends/registry';
-import type { BaseBackendAdapter } from '../../services/backends/base';
+import { BackendCleanupError, type BaseBackendAdapter } from '../../services/backends/base';
 import { assertCopilotSelection } from '../../services/backends/copilotCatalog';
 import { copilotChatTransport, resolveCopilotCliRuntime } from '../../services/backends/copilotRuntime';
 import { copilotMessageInput } from '../../services/backends/copilotMedia';
+import { AntigravityAdapter, preflightAntigravityChat } from '../../services/backends/antigravity';
+import { antigravityImageVerified, antigravityReadImages } from '../../services/backends/antigravityAttachments';
 import { ACTIVE_STREAM_JOB_STATES } from '../../services/streamJobRegistry';
 import { StreamJobSupervisor, type PendingMessageSend } from '../../services/streamJobSupervisor';
 import type { MemoryMcpServer } from '../../services/memoryMcp';
@@ -197,6 +199,7 @@ export function createStreamRouter(opts: StreamRoutesOptions): express.Router {
 
     const attachmentRoot = path.join(chatService.artifactsDir, convId);
     let attachments: Awaited<ReturnType<typeof resolveConversationAttachments>>;
+    let attachmentImageBytes: Buffer[] | undefined;
     let jobHandedOff = false;
     let pendingMessageSend: PendingMessageSend | null = null;
     try {
@@ -279,6 +282,22 @@ export function createStreamRouter(opts: StreamRoutesOptions): express.Router {
         copilotMessageInput(content, metadata.models || [], conv.model, resolveCopilotCliRuntime(runtime.profile).env, copilotChatTransport(runtime.profile));
       } catch (error) { return sendError(res, 400, error); }
     }
+    if (backendId === 'antigravity') {
+      try {
+        const current = backendRegistry.get('antigravity');
+        if (current instanceof AntigravityAdapter) current.assertSendAdmission();
+        if (attachments.length) {
+          if (!antigravityImageVerified(conv.model || undefined)) throw new Error('Antigravity image input requires the verified model');
+          attachmentImageBytes = await antigravityReadImages(attachments, attachmentRoot);
+        }
+        if (!runtime.profile || !executionDir) throw new Error('Antigravity requires an explicit profile and workspace');
+        await preflightAntigravityChat(runtime.profile, executionDir, chatService.getWorkspaceIdForConv(convId) || convId);
+      } catch (error) {
+        return error instanceof BackendCleanupError || (error instanceof Error && /admission is closed/.test(error.message))
+          ? res.status(503).json({ error: error.message })
+          : sendError(res, 400, error);
+      }
+    }
     await streamSupervisor.markPreparing(jobId, {
       backend: backendId,
       sessionId: conv.currentSessionId,
@@ -338,7 +357,7 @@ export function createStreamRouter(opts: StreamRoutesOptions): express.Router {
     }
 
     let systemPrompt = '';
-    if (isNewSession || backendId === 'cortex-code') {
+    if (isNewSession || backendId === 'cortex-code' || backendId === 'antigravity') {
       const settings = await chatService.getSettings();
       const globalPrompt = settings.systemPrompt || '';
       const wsInstructions = workspaceIdForSend ? (await chatService.getWorkspaceInstructions(workspaceIdForSend)) || '' : '';
@@ -434,7 +453,7 @@ export function createStreamRouter(opts: StreamRoutesOptions): express.Router {
       ? (refreshedConv?.serviceTier || undefined)
       : (conv.serviceTier || undefined);
     const sendResult = adapter.sendMessage(cliMessage, {
-      ...(attachments.length ? { attachments, attachmentRoot } : {}),
+        ...(attachments.length ? { attachments, attachmentRoot, attachmentImageBytes } : {}),
       sessionId: conv.currentSessionId,
       conversationId: convId,
       workspaceId: workspaceIdForSend || undefined,

@@ -39,6 +39,7 @@ const INSTRUCTION_HARNESS_LABELS: Record<CliHarness, string> = {
   'grok-build': 'Grok Build',
   'cortex-code': 'Cortex Code (CoCo)',
   copilot: 'GitHub Copilot',
+  antigravity: 'Google Antigravity',
 };
 
 const HARNESS_INSTRUCTION_SOURCE: Record<CliHarness, WorkspaceInstructionSourceId> = {
@@ -49,6 +50,7 @@ const HARNESS_INSTRUCTION_SOURCE: Record<CliHarness, WorkspaceInstructionSourceI
   'grok-build': 'agents',
   'cortex-code': 'agents',
   copilot: 'agents',
+  antigravity: 'agents',
 };
 
 function relPath(absPath: string, workspacePath: string): string {

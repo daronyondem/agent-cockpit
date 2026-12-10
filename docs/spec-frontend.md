@@ -1,5 +1,83 @@
 # 7. Frontend Behavior
 
+Antigravity usage uses the explicit renderer in `chip-renderers.jsx` and focused
+`chat/antigravityUsage.jsx` card, not the unknown-backend fallback. Its chip counts
+fresh input/output/cache read/cache write, labels context occupancy separately
+when available and renders unknown monetary prices as `cost n/a`. The tooltip
+shows all four counters, context, Cost and Estimated Cost, with Antigravity-specific
+unpriced-usage guidance. Thinking is already included in output. Settings ledger
+totals remain incomplete when mixing priced and unpriced records. Desktop
+fixed-choice question/permission buttons pass the exact rendered `decisionId`
+to `StreamStore.respond`, just like typed answers, so retained stale handlers
+cannot answer a later generation. No new native plan/steering capability follows.
+The focused renderer/card adds approximately 1.4 KiB to the measured 928.1 KiB
+local-chat build. A40 desktop OCR ownership adds another 1.2 KiB: total JS is
+930.8 KiB with a 930.8 KiB ceiling, and exact PNG/model/build Settings guidance is
+82.2 KiB with an 82.3 KiB ceiling. Entry, CSS and other named ceilings are unchanged.
+
+Antigravity installed-local chat exposes an explicit Harness/CLI Profile choice,
+native profile catalog and shared-terminal Check login. No automatic default
+promotion or guided Authenticate/install/update. A33/A34 declares explicit tool-
+enabled/sequential processor eligibility using shared selector metadata; strict
+tool-free Memory and unverified media stay unavailable. Saved model IDs/effort survive
+Context A36 reuses those explicit processor selections; no additional browser-
+visible capability is introduced. Context Stop is a service cancellation request,
+not an independent native-drain receipt. Persisted failed cleanup remains failed
+even after Stop; active processing owns terminal cleanup/cursor completion.
+empty/pending/failed/stale catalogs and require explicit change; native runtime
+validates actual support. Disabled/deleted/incomplete reset profiles require an
+explicit replacement rather than provider fallback. Permissions/single-select
+forms use existing decisionBound controls/opaque generations; unverified media/
+plans/goals/agents/steering remain unavailable. Earlier foundation-only status
+below is superseded by the scope in spec-antigravity.
+
+A18/A19/A28 metadata API and hook requests are keyed by profile and optional selected
+model, with revision/generation/promise ownership guarding late responses. Composer
+keys include the profile snapshot and model. Settings retains a baseline model list
+and independent per-model effort entries for General/KB/Context; concurrent KB models
+cannot overwrite one another. Antigravity omitted effort stays native-default, not
+the shared `high` heuristic. Focused Settings helpers own catalog controls and auth
+action generations: failed saves do not launch checks and profile edits retire
+readiness. Status takes precedence over `authenticated` when rendering a failed
+check; catalog evidence/errors remain distinct from fresh-login evidence.
+The desktop baseline list remains available when a saved-model query fails; it
+never supplies effort for the failed scope. Runtime default clears overrides,
+including explicit wire `null` for saved effort on immediate and queued sends.
+Measured A30/A42/A43 output after read-only session cards/previews and Welcome
+Antigravity CLI discovery is 945.2 KiB total JS and 90.7 KiB Settings. Ceilings
+rise to 945.5 KiB total JS and 90.8 KiB Settings (`sessionsModal.js` measures
+9.9 KiB within its 20.0 KiB chunk cap); entry, CSS and other named budgets are unchanged.
+
+Antigravity A37 native Routine service acceptance uses the existing
+proposal cards, install/run routes, profile selections and read-only output/state
+explorer. It introduces no browser-visible contract or control. Native service
+receipts are not a browser proposal/run interaction certification. Scheduler
+ticks skip active Routine reservations before reporting scheduled starts; clients
+must continue using terminal run history rather than tick counts as completion.
+
+A40 PNG admission uses existing uploads/OCR controls and exact verified model
+metadata; browser requests carry filename references, never image bytes/client
+filesystem authority. Server admission snapshots own bytes through native startup.
+The media compatibility scope checks desktop/mobile OCR cache/late drafts and
+image queue reload/autodrain; Queue stays unavailable during pending questions,
+so that scenario persists via actual PUTqueue and reports the narrower evidence.
+PDF/audio/video/artifact generation and other native models remain unavailable.
+Desktop OCR responses are bound to a unique attachment job, its uploaded path,
+conversation session and invocation selection. Removed/cleared attachments and
+reset invalidate the job. A changed selection may retain OCR in the attachment
+cache but must not restore prior runtime metadata, apply a recovery message or
+automatically insert text. Stale failures likewise do not change current state.
+Settled retired requests must not recreate state removed by archive.
+After reset, a retired running request remains non-reentrant until it settles;
+its retained attachment then returns to idle for an explicit fresh OCR request.
+The composer separately retires insertion ownership on conversation change or
+unmount, while an owned response inserts into the current draft rather than the
+draft captured at request start. Focused behavior coverage is in
+`streamStore.test.ts` and `desktopOcrOwnership.test.ts`.
+`api.js` preserves explicitly supplied OCR model/effort in the HTTP request,
+matching the mobile API and shared optional upload contract; omitted values still
+use saved conversation selection. `frontendOcrRequest.test.ts` covers this boundary.
+
 CoCo P1 adds browser-safe profile/capability types and shared pure eligibility
 helpers, described in [CoCo foundations](spec-cortex-code.md). It adds no CoCo
 Harness option, setup controls or composer execution path yet. Existing desktop
@@ -7,6 +85,16 @@ behavior/assets remain unchanged; runtime/client phases will consume the new
 execution and interaction contracts.
 
 [← Back to index](SPEC.md)
+
+Antigravity foundations add no working Harness/setup choice. Composer picks keep
+an exact saved Antigravity profile disabled with an unavailable status, skip
+metadata discovery and model/effort reconciliation, and exclude it from new
+choices. General Settings also retains only its exact unavailable default and
+blocks new selection; saved profile-card edits preserve metadata without exposing
+login/isolation controls or green readiness. Reset offers an explicit replacement
+dialog rather than inferring another provider from the number of alternatives.
+Existing provider defaults are not substituted. See
+[the current unavailable-state contract](spec-antigravity.md#client-unavailable-choices).
 
 Cortex composer effort choices are native/profile-discovered, including `high`
 and `xhigh` when advertised. Missing saved model IDs remain disabled rather than
@@ -73,7 +161,7 @@ The sidebar footer reads `GET /api/me` and supports first-party local owner sess
 - `web/AgentCockpitWeb/src/chat/queue.jsx` — queued-message stack, suspended-queue banner, and inline queued-message editor. It owns queue row rendering, reorder/remove controls, queue attachment upload/dissolve behavior, and persists edits through `StreamStore.updateQueueItem`.
 - `web/AgentCockpitWeb/vite.config.ts` — Vite config with `base: '/v2/'`, React plugin, root `web/AgentCockpitWeb`, output `public/v2-built/`, Rolldown code-splitting `minSize: 4 * 1024`, and explicit code-splitting groups for React, Markdown/highlight dependencies, the typed stream frame reducer, and other third-party modules.
 - `web/AgentCockpitWeb/tsconfig.json` — browser TS config for `npm run web:typecheck`; it starts with `allowJs: true` so the migration can tighten types incrementally without changing product behavior.
-- `scripts/check-web-bundle-size.js` — CI-enforced V2 bundle budget used by `npm run web:budget` after `npm run web:build`. It normalizes Vite hashed filenames, applies named chunk budgets, and enforces total JS/CSS budgets for generated `public/v2-built/assets/*`. Total ceilings are 907 KiB JS and 230 KiB CSS; the desktop entry and Settings chunk ceilings are 267.1 KiB and 80.1 KiB after the Vite 8.1.6 security update.
+- `scripts/check-web-bundle-size.js` — CI-enforced V2 bundle budget used by `npm run web:budget` after `npm run web:build`. It normalizes Vite hashed filenames, applies named chunk budgets, and enforces total JS/CSS budgets for generated `public/v2-built/assets/*`. Current ceilings are 929.6 KiB JS and 230 KiB CSS; desktop entry and Settings ceilings are 267.1 KiB and 82.2 KiB. Antigravity local-chat profile/catalog/shared-login-check controls measured 928.1 KiB total JS and 82.1 KiB Settings, followed by approximately 1.4 KiB for its explicit honest-usage renderer/card, giving 929.5 KiB total. Entry, Settings, CSS and other chunk limits remain unchanged in the usage slice.
 - `web/AgentCockpitWeb/src/tokens.css`, `web/AgentCockpitWeb/src/app.css`, `web/AgentCockpitWeb/src/styles/**/*.css`, `web/AgentCockpitWeb/src/dialog.css`, `web/AgentCockpitWeb/src/tooltip.css`, `web/AgentCockpitWeb/src/stepper.css` — design tokens, base reset, feature-owned cockpit styles, anchored-popover dialog styles, tooltip primitive styles, and stepper styles. `main.jsx` imports `styles/desktop.css`, whose `@import` list owns the desktop cascade order: presentation wrapper, shell/sidebar/update chrome, workspace settings and Memory surfaces, session history, chat/composer, standalone screens, KB Browser, Files Browser, shared utility surfaces, Welcome, chat overlays, Settings, KB mock surfaces, toasts, overlays/folder picker, and the cross-surface responsive breakpoint. Large domains are split again behind local aggregators (`chat.css`, `kbBrowser.css`, `settings.css`, `workspaceSettings.css`) so chat layout/messages/activity/composer/queue, KB shell/entries/pipeline/raw/settings/readers/modals, Settings shell/CLI/migration/usage/security, and workspace context/memory/update styles stay independently reviewable. The styling remains driven by `data-theme` / `data-density` / `data-radius` / `data-direction` attributes on the root element.
 - `web/AgentCockpitWeb/src/api.js` — CSRF-aware fetch helper exported as `AgentApi` (`apiUrl`, `chatUrl`, `chatWsUrl`, `fetch`, `listConversations`, `createConversation`, `restoreConversation`, `getVersion`, `getUpdateStatus`, `getInstallStatus`, `getInstallDoctor`, `runInstallAction`, `completeWelcome`, `checkVersion`, `triggerUpdate`, `getCliUpdates`, `checkCliUpdates`, `triggerCliUpdate`, `browseDir`, `mkdirDir`, `rmdirDir`, `getBackendsCached`, `getCliProfileMetadata`, `getSettingsCached`, `setSessionExpiredHandler`, `kb`, `explorer`, `git`, `settings`, `auth`, `conv`). Conversation, memory-toggle, Workspace Context settings, worktree-isolation, and KB folder mutation helpers carry JSDoc typedef imports from browser-safe `src/contracts/*` files so desktop request bodies track the shared server contract without bundling server runtime code. `AgentApi.git.status(hash)` and `AgentApi.git.diff(hash, path)` wrap the read-only workspace Git routes used by the Files Browser Changes mode; `AgentApi.git.conversationStatus(convId)` and `AgentApi.git.conversationDiff(convId, path)` wrap conversation-scoped Git routes for worktree-aware surfaces. The conversation list is no longer cached at the API layer — `StreamStore.getConvList()`/`subscribeConvList()`/`loadConvList()` own that state instead, so callers that need the list subscribe to the store rather than calling a cache helper. The rest of the helper contracts and endpoint behavior are as described below.
   Explorer helpers accept an optional scope object for read operations.

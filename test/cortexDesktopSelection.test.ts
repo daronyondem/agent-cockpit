@@ -2,7 +2,7 @@
 import { act, createElement, useEffect } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { loadFrontendModule } from './mobileModuleLoader';
-import { hasRequiredCliProfileConfig } from '../src/contracts/cliProfiles';
+import { hasRequiredCliProfileConfig, isCliProfileAutomaticDefaultEligible, isCliProfileRuntimeImplemented } from '../src/contracts/cliProfiles';
 
 const catalog = require('../web/AgentCockpitWeb/src/profileCatalog.js');
 const icons = new Proxy({}, { get: () => () => null });
@@ -13,7 +13,7 @@ const { useProfileBackends } = loadFrontendModule('web/AgentCockpitWeb/src/usePr
 }, { window });
 const { default: ComposerPicks } = loadFrontendModule('web/AgentCockpitWeb/src/chat/composerPicks.jsx', {
   react: require('react'), 'react/jsx-runtime': require('react/jsx-runtime'),
-  '../../../../src/contracts/cliProfiles': { hasRequiredCliProfileConfig }, '../useProfileBackends.js': { useProfileBackends },
+  '../../../../src/contracts/cliProfiles': { hasRequiredCliProfileConfig, isCliProfileAutomaticDefaultEligible, isCliProfileRuntimeImplemented }, '../useProfileBackends.js': { useProfileBackends },
   '../streamStore.js': { StreamStore: store }, '../icons.jsx': { Ico: icons },
   '../shellState.jsx': { BackendInlineIcon: () => null, modelDisplayLabel: catalog.modelDisplayLabel },
   './chatHelpers.js': { backendIdForProfile: catalog.backendIdForProfile, cliHarnessForBackend: (id: string) => id === 'claude-code-interactive' ? 'claude-code' : id,

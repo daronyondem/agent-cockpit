@@ -204,6 +204,17 @@ shells. It packages the runtime source tree under a versioned top-level
 directory named `agent-cockpit-v<version>` and includes root lock/config/docs
 files plus `docs/`, `mobile/`, `public/`, `scripts/`, `src/`, and `web/`.
 
+Optional `--native-helper-dir <absolute bundle>` adds only the prebuilt verified
+Antigravity macOS arm64 process inspector under native/. Binary/source digests,
+fixed paths, size and native header are validated before and after staging;
+the external manifest adds nativeHelpers plus standard per-file hashes. The
+manual release workflow builds it on macos-15, transfers its artifact to the
+publish job and restores executable mode before packaging. Neither installer nor
+app startup compiles anything. Default local/platform-smoke packaging without
+the option remains unchanged. See [Antigravity packaging](spec-antigravity.md)
+for admission details and evidence limits; the dormant helper does not enable
+Antigravity chat or certify process containment.
+
 The package script excludes mutable or local-only state from the artifact:
 `node_modules/`, `data/`, `.env`, `ecosystem.config.js`, `coverage/`, `plans/`,
 root-local `plan.md`, release `dist/` output, PM2/local logs, and generated

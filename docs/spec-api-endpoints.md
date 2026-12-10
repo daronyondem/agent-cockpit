@@ -6,6 +6,17 @@
 
 All chat endpoints are mounted under `/api/chat`. All require authentication via `requireAuth`. State-changing operations (POST, PUT, PATCH, DELETE) additionally require `csrfGuard`.
 
+Antigravity local chat uses existing profile metadata/test and conversation
+message/input/abort/reset/archive/delete APIs; no new endpoint is added. Explicit
+Check login invokes one owned fresh native nonce request, never guided login.
+Metadata discovery is not authentication. Message admission passively verifies
+reviewed build/helper/profile/workspace and rejects attachments before user
+message persistence or MCP credentials. Inputs require live opaque rendered
+decision IDs. Abort shares one awaited native drain across duplicate callers
+before terminal/finalization; cleanup failure is HTTP500 plus authoritative
+transport stream/history error, not normal abort success. Independent processor,
+media, goal and managed install/update/auth actions remain rejected.
+
 Route implementation is intentionally split by domain while keeping `src/routes/chat.ts` as the composition root and stream orchestration shell. Focused modules under `src/routes/chat/` own status/settings, CLI profiles, conversations/sessions/queue, streaming sends/input/abort, goals, uploads/file delivery, workspace archive, workspace location, workspace instructions, filesystem browsing, workspace file explorer, workspace Git changes, workspace worktree isolation, memory, Workspace Context, Workspace Routines, and Knowledge Base routes. Shared Express helpers live in `src/routes/chat/routeUtils.ts`, and request/response boundary contracts shared by routes, tests, and type-aware clients live in focused files under `src/contracts/`. Endpoint paths and response shapes remain the API contract; the module split is an implementation boundary only.
 
 Workspace-scoped routes use the stable `workspaceId` returned on conversation
@@ -140,6 +151,22 @@ Returns `{ backends: [{ id, label, icon, capabilities, resumeCapabilities, model
 ```
 GET /cli-profiles/:profileId/metadata
 ```
+
+Antigravity metadata supports optional `?model=<opaque native ID>`. The model must
+be a single nonempty string of at most 500 characters without control characters;
+arrays/objects are rejected with `400`, never coerced. A disposable native session
+configures that model through the confirmed configuration boundary, projects its
+actual effort choices, preserves the original native default model, and drains
+before replying. It makes no inference request and establishes neither login nor
+model entitlement. Unknown saved models fail without fallback. Native discovery
+failures return fixed `503` text rather than private RPC diagnostics. See
+[Antigravity readiness and catalogs](spec-antigravity.md#explicit-login-check-and-passive-administration).
+Antigravity `POST /cli-profiles/:id/test` makes exactly one fresh verification
+inference, reuses the same session's catalog evidence, and skips generic metadata
+enrichment. Its additive `result.antigravity.reason` carries fixed readiness
+classification; only verified authentication-required evidence sets false, unknown
+failures set null. Cleanup failure blocks future check/catalog/adapter admission.
+
 Resolves the CLI profile through settings, derives its runtime backend from the physical harness plus Claude Code's optional `protocol`, then calls that adapter's async `getMetadata({ cliProfile })`. Returns `{ profileId, backend }` where `backend` has the same shape as one entry from `/backends`, but its `models` can be profile-specific. Missing/disabled profiles return `400`. An unregistered profile harness returns `500`. Codex uses this route to run `model/list` under the selected profile's `command`/`env`/`CODEX_HOME` and cache that catalog by profile runtime. Claude Code Anthropic profiles return the static Claude model catalog; Claude Code Bedrock profiles return one `ModelOption` per configured `claudeCode.bedrock.inferenceProfiles[]` row, using the friendly row `name` as `label`, the row `inferenceProfileId` as the executable `id`, and inheriting capabilities/cost/effort metadata from `baseModelId` when it matches a known Claude model. Unknown base models remain selectable as conservative text-only Bedrock models without effort levels. OpenCode profiles return provider-scoped model catalogs when `opencode.provider` is configured; the chat UI still stores `backend: "opencode"` but projects the provider into assistant labels/avatars.
 
 Copilot profile metadata includes `modelCatalog:{source:'runtime'|'fallback',reason?:string,fetchedAt?:string}`. Runtime catalogs contain enabled account model IDs and exact supported effort levels; `fetchedAt` is ISO time. An empty enabled catalog stays empty. Discovery failures, opaque custom commands, and explicit custom providers return a clearly marked fallback reason, which is not proof of account access. The backend cache is profile/runtime/auth scoped, expires after 60 seconds, and is invalidated/drained by CLI shutdown or an explicit profile test. Native vision does not enable unverified media models. See the [catalog contract](spec-backend-services.md#copilotadapter-srcservicesbackendscopilotts).
@@ -177,7 +204,7 @@ Body: { content: string, attachments?: [{ name: string }], backend?: string, cli
 ```
 - Saves user message, updates backend/profile and/or model if changed
 - Optional `attachments` references server-assigned filenames returned by this conversation's upload endpoint. Reject malformed/traversing names, missing/non-file uploads, nested paths and symlinks with `400` before accepting/persisting a turn. The server derives path/kind/size under the conversation upload root; client path/kind fields are ignored. Both clients retain the existing `[Uploaded files: ...]` wire text for disk-based tools/history and send explicit references for immediate and queued messages. Paths appearing only in prose never become native image input. CoCo still enforces its verified model/version/PNG/size gates.
-- During a conversation/workspace reset reservation, returns `503 { error: "Session is resetting. Try again shortly." }` with `Retry-After: 1`. No message or runtime is created; the client retains its draft/attachments for retry. Goal start/resume use the same reset-admission response.
+- During a conversation/workspace reset reservation, returns `503 { error: "Session is resetting. Try again shortly." }` with `Retry-After: 1`. No message or runtime is created; the client retains its draft/attachments for retry. Goal start/resume use the same reset-admission response. When Antigravity native cleanup has failed in any owner or its adapter admission is permanently closed, preflight returns `503 { error }` without `Retry-After` before persisting a user message, marking the stream preparing, or minting Memory/KB MCP credentials.
 - Returns `409 { error: "Conversation is already streaming" }` when the conversation already has an active server-owned CLI stream or another accepted send is still preparing that stream. A per-conversation pending-send record is installed before backend/profile/model/effort mutation and user-message persistence, so concurrent POSTs cannot append duplicate user messages or start duplicate CLI processes.
 - Resolves `cliProfileId` through settings and uses the backend derived from the profile's physical harness plus Claude Code's optional `protocol`. Missing/disabled profiles return `400`. If both `cliProfileId` and `backend` are supplied, the backend must match the profile-derived backend; for example, a Claude Code profile with `protocol: "interactive"` resolves to `claude-code-interactive`, while `protocol: "standard"` resolves to `claude-code`.
 - Profile switching is allowed only before the active session has messages. A different `cliProfileId` after messages exist returns `409`; switching after reset is allowed because the new active session is empty. The one mid-session exception is recovery from a deleted/disabled stored conversation profile: if the stored `conv.cliProfileId` no longer resolves, the route accepts an explicit replacement `cliProfileId`, persists its derived backend/profile, and continues the turn.

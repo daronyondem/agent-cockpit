@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { AgentAPIError } from './api';
 import { downloadBlob, type FilePreviewState, type FileReference } from './appModel';
 
@@ -9,12 +9,15 @@ type UseFilePreviewOptions = {
 export function useFilePreview(options: UseFilePreviewOptions) {
   const [filePreview, setFilePreview] = useState<FilePreviewState | null>(null);
   const [filePreviewLoading, setFilePreviewLoading] = useState(false);
+  const requestGeneration = useRef(0);
 
   async function openFileReference(reference: FileReference) {
+    const generation = ++requestGeneration.current;
     setFilePreview({ title: reference.title, path: reference.path, downloadURL: reference.downloadURL, mimeType: reference.mimeType });
     setFilePreviewLoading(true);
     try {
       if (reference.isImage) {
+        if (requestGeneration.current !== generation) return;
         setFilePreview({
           title: reference.title,
           path: reference.path,
@@ -26,6 +29,7 @@ export function useFilePreview(options: UseFilePreviewOptions) {
       }
       if (reference.fetchPreview) {
         const preview = await reference.fetchPreview();
+        if (requestGeneration.current !== generation) return;
         setFilePreview({
           title: reference.title,
           path: preview.path || reference.path,
@@ -37,12 +41,14 @@ export function useFilePreview(options: UseFilePreviewOptions) {
         });
         return;
       }
+      if (requestGeneration.current !== generation) return;
       setFilePreview({ title: reference.title, path: reference.path, downloadURL: reference.downloadURL, error: 'Preview unavailable.' });
     } catch (error) {
+      if (requestGeneration.current !== generation) return;
       const message = error instanceof Error ? error.message : 'Preview failed.';
       setFilePreview({ title: reference.title, path: reference.path, downloadURL: reference.downloadURL, error: message });
     } finally {
-      setFilePreviewLoading(false);
+      if (requestGeneration.current === generation) setFilePreviewLoading(false);
     }
   }
 
@@ -71,6 +77,8 @@ export function useFilePreview(options: UseFilePreviewOptions) {
   }
 
   function closeFilePreview() {
+    requestGeneration.current += 1;
+    setFilePreviewLoading(false);
     setFilePreview(null);
   }
 

@@ -3,7 +3,7 @@ import path from 'path';
 import type { CliHarness, CliProfile, Settings } from '../types';
 import { atomicWriteFile } from '../utils/atomicWrite';
 import { logger } from '../utils/logger';
-import { parseCortexCodeProfileConfig } from '../contracts/cliProfiles';
+import { isCliProfileAutomaticDefaultEligible, isCliProfileRuntimeImplemented, parseCortexCodeProfileConfig } from '../contracts/cliProfiles';
 import {
   backendForCliProfile,
   cliProtocolForBackend,
@@ -181,7 +181,13 @@ export class SettingsService {
   }
 
   private _withFirstAvailableCliProfileDefault(settings: Settings): Settings {
-    const profiles = Array.isArray(settings.cliProfiles) ? settings.cliProfiles.filter((profile) => !profile.disabled && hasRequiredCliProfileConfig(profile)) : [];
+    if (!settings.defaultCliProfileId && !isCliProfileAutomaticDefaultEligible({ harness: settings.defaultBackend })) return settings;
+    const savedDefault = settings.cliProfiles?.find(profile => profile.id === settings.defaultCliProfileId);
+    // Explicit opt-in and unavailable choices must not fall back to another harness.
+    if (savedDefault?.harness === 'antigravity'
+      || (!savedDefault && settings.defaultBackend === 'antigravity')
+      || (savedDefault && !savedDefault.disabled && !isCliProfileRuntimeImplemented(savedDefault))) return settings;
+    const profiles = Array.isArray(settings.cliProfiles) ? settings.cliProfiles.filter((profile) => !profile.disabled && hasRequiredCliProfileConfig(profile) && isCliProfileAutomaticDefaultEligible(profile)) : [];
     if (profiles.length === 0) return settings;
 
     const current = settings.defaultCliProfileId
@@ -258,7 +264,8 @@ export class SettingsService {
       : [];
 
     const defaultProfile = settings.defaultCliProfileId
-      ? profiles.find((profile) => profile.id === settings.defaultCliProfileId && !profile.disabled && hasRequiredCliProfileConfig(profile))
+      ? profiles.find((profile) => profile.id === settings.defaultCliProfileId
+        && (profile.harness === 'antigravity' || (!profile.disabled && hasRequiredCliProfileConfig(profile))))
       : undefined;
 
     const next: Settings = {
@@ -279,7 +286,7 @@ export class SettingsService {
     if (settings.workspaceContext) {
       next.workspaceContext = this._normalizeWorkspaceContextSettings(settings.workspaceContext, profiles);
     }
-    if (settings.defaultCliProfileId && !defaultProfile) {
+    if (settings.defaultCliProfileId && !defaultProfile && settings.defaultBackend !== 'antigravity') {
       delete next.defaultCliProfileId;
     }
     return next;

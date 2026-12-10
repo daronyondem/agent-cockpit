@@ -2,6 +2,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { InstallDoctorService } from '../src/services/installDoctorService';
+import { ANTIGRAVITY_REVIEWED_SHA256 } from '../src/services/backends/antigravityRuntime';
 
 function makeRoot() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'install-doctor-root-'));
@@ -87,15 +88,21 @@ describe('InstallDoctorService', () => {
           installStateSource: 'stored',
         }),
       } as any,
-      commandRunner: async (command) => ({ ok: true, stdout: command.endsWith('cortex') ? 'Cortex Code v1.2.35' : '1.0.0', stderr: '' }),
+      commandRunner: async (command) => ({
+        ok: true,
+        stdout: command.endsWith('cortex') ? 'Cortex Code v1.2.35' : command.endsWith('agy') ? '1.5.9' : '1.0.0',
+        stderr: '',
+      }),
+      discoverAntigravity: () => '/usr/local/bin/agy',
+      inspectAntigravity: async (command) => ({ path: command, sha256: ANTIGRAVITY_REVIEWED_SHA256, identity: '[]' }),
       detectPandoc: async () => ({ available: true, binaryPath: '/usr/local/bin/pandoc', version: '3.1.1', checkedAt: '2026-05-12T00:00:00.000Z' }),
       detectLibreOffice: async () => ({ available: true, binaryPath: '/usr/local/bin/soffice', checkedAt: '2026-05-12T00:00:00.000Z' }),
     });
 
     const status = await service.getStatus();
 
-    // Native CoCo is deliberately unavailable on Windows until its platform gate.
-    expect(status.overallStatus).toBe(process.platform === 'win32' ? 'warning' : 'ok');
+    // Antigravity is currently certified only on macOS arm64; CoCo is unavailable on Windows.
+    expect(status.overallStatus).toBe(process.platform === 'darwin' && process.arch === 'arm64' ? 'ok' : 'warning');
     expect(status.install.channel).toBe('production');
     expect(status.checks).toEqual(expect.arrayContaining([
       expect.objectContaining({ id: 'node', status: 'ok', required: true }),

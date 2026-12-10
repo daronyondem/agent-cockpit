@@ -1082,4 +1082,66 @@ describe('Ollama fallback', () => {
     expect(res.body.topics).toEqual([]);
     await close();
   });
+
+  test('enforces workspace KB enabled governance (403) and rotates/revokes sessions across workspace mismatch, workspace archive, and shutdown', async () => {
+    let kbEnabled = false;
+    const { mcp, close } = await buildAndListen(
+      makeMockChatService({
+        getWorkspaceKbEnabled: jest.fn(async () => kbEnabled),
+      }),
+    );
+    try {
+      const first = mcp.issueKbSearchSession('conv-1', 'ws-a');
+      expect(mcp.issueKbSearchSession('conv-1', 'ws-a').token).toBe(first.token);
+
+      const blocked = await makeRequest(
+        'POST', '/mcp/kb-search/call',
+        { tool: 'list_documents', arguments: {} },
+        { 'x-kb-search-token': first.token },
+      );
+      expect(blocked.status).toBe(403);
+      expect(blocked.body.error).toContain('disabled');
+
+      kbEnabled = true;
+      const allowed = await makeRequest(
+        'POST', '/mcp/kb-search/call',
+        { tool: 'list_documents', arguments: {} },
+        { 'x-kb-search-token': first.token },
+      );
+      expect(allowed.status).toBe(200);
+
+      // Workspace mismatch rotates token and revokes old one.
+      const rotated = mcp.issueKbSearchSession('conv-1', 'ws-b');
+      expect(rotated.token).not.toBe(first.token);
+      expect((await makeRequest(
+        'POST', '/mcp/kb-search/call',
+        { tool: 'list_documents', arguments: {} },
+        { 'x-kb-search-token': first.token },
+      )).status).toBe(401);
+
+      // Workspace revocation drops only matching workspace sessions.
+      const other = mcp.issueKbSearchSession('conv-2', 'ws-c');
+      mcp.revokeWorkspaceSessions('ws-b');
+      expect((await makeRequest(
+        'POST', '/mcp/kb-search/call',
+        { tool: 'list_documents', arguments: {} },
+        { 'x-kb-search-token': rotated.token },
+      )).status).toBe(401);
+      expect((await makeRequest(
+        'POST', '/mcp/kb-search/call',
+        { tool: 'list_documents', arguments: {} },
+        { 'x-kb-search-token': other.token },
+      )).status).toBe(200);
+
+      // Global revocation drops all remaining sessions.
+      mcp.revokeAllSessions();
+      expect((await makeRequest(
+        'POST', '/mcp/kb-search/call',
+        { tool: 'list_documents', arguments: {} },
+        { 'x-kb-search-token': other.token },
+      )).status).toBe(401);
+    } finally {
+      await close();
+    }
+  });
 });

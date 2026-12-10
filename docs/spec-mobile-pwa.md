@@ -1,5 +1,99 @@
 # Mobile PWA Client
 
+Antigravity local chat is registered through `AntigravityAdapter` for the
+reviewed installed macOS arm64 `agy` 1.5.9 binary and shared terminal login.
+Mobile Run Selection includes enabled configured profiles for explicit selection;
+registration does not permit automatic default promotion. No VM, no-fork policy,
+second CLI installation or credential copying is required. Native platform/build
+admission remains server-owned; client selection is not installation, login or
+model-entitlement evidence.
+
+`useRunSelection.ts` fetches metadata for the selected configured profile, keys it
+by the full profile configuration and selected Antigravity model (including
+omission), with per-request
+ownership ignoring late results after selection changes or overlapping refreshes.
+Antigravity never borrows a global/provider catalog or another profile's models.
+Run Settings in `mobileConversationModals.tsx` preserves saved model/effort while
+discovery is pending, empty, failed or no longer offers that value: render disabled
+`(saved)` choices and unavailable-catalog guidance, not an invented default.
+Only current profile-local models and their supported efforts enable new choices.
+`AgentCockpitAPI.getCliProfileMetadata(profileId, model?)` sends an explicit opaque
+model ID as the metadata endpoint's `model` query parameter; other harnesses retain
+profile-only discovery. Changing Antigravity models issues inference-free
+selected-model discovery. Metadata preserves the original native default model and
+advertises effort only for the queried model, or the native default when omitted.
+The native default's metadata exposes effort choices without persisting a model
+override. Loading/unavailable effort guidance keeps saved unavailable effort visible,
+and omitted effort remains native-default instead of silently becoming high.
+Antigravity conversation hydration does not fill omitted model/effort from global
+settings. Retired profile/model requests and older Copilot timer/focus completions
+cannot overwrite a newer catalog or report a stale failure.
+If selected-model discovery fails, a separate baseline request may offer actual
+replacement models; all its effort levels are stripped. Recovery retains request
+ownership and the original error. Runtime default explicitly clears overrides;
+clearing a saved effort sends wire `null`, whereas untouched omission stays omitted.
+Claude mode, Codex speed and goal controls remain unavailable for Antigravity.
+
+PNG uploads and OCR reuse the existing filename-reference and attachment owners,
+with server-enforced `gemini-3.8-flash`/macOS arm64/1.5.9 image gates. Native
+application PNG evidence does not certify the mobile browser. Its separate
+`media` probe must verify upload metadata, native/cached OCR, newer draft retention,
+immediate and persisted queued image requests, reload and automatic queue drain.
+Pending questions intentionally disable composer queue admission; API-persisted
+queue acceptance must not be described as that composer path or physical-device
+certification. No new PWA metadata, service worker or mobile upload API is added.
+Native browser receipt `ag-ui-CzXS5L` passes those exact desktop/mobile-view media
+outcomes through production assets and checked private-PM2/native cleanup. The
+eight-inference total includes two OCR requests, six messages, four pixel-only
+image replies and two supported questions; physical mobile remains uncertified.
+
+Missing, disabled or incompletely configured saved profiles remain visible,
+skip metadata discovery and require an explicitly selected runnable replacement
+before Reset. A backend-only legacy Antigravity conversation likewise requires
+explicit replacement; do not infer a profile from global defaults. An enabled
+configured saved profile retains its exact identity through Reset and existing
+session-selection locks. Missing/unavailable identities never silently send
+historical discussion to another provider.
+
+Text/tools, opaque command Allow/Deny and supported single-select question cards
+reuse the shared mobile stream/input controls. Finished-plan approval/revision,
+multi/free-text forms, other media/artifacts, restricted Memory, delegated agents, native goals
+and live steering stay independently gated. Follow-ups use the ordinary queued
+lane, not concurrent steering; retain existing Stop/queue suspension and explicit
+Resume behavior without replaying interrupted native work. ACP token usage uses
+the shared usage UI with unknown monetary pricing, not inferred subscription
+credits or zero-cost claims. Antigravity adds the four-counter token breakdown
+(Fresh input, Output, Cache read, Cache write) with Antigravity-specific unpriced
+guidance. The cache-inclusive token total is distinct from context occupancy;
+missing context stays n/a and no thought-token bucket is added a second time.
+
+Stop awaits the shared HTTP/native drain before terminal/finalization; duplicate
+requests await the same drain. Native cleanup snapshots observed ownership,
+checks SIGSTOP parent-first and stopped metadata before identity-checked SIGKILL.
+Cleanup failure blocks replacements;
+this is observed-process cleanup, not universal escaped-child containment. Base
+HTTP/WS native chat, cold resume and command permission passed outside the browser.
+Actual app MCP search passed with Memory token revocation only, not KB revocation,
+write governance or semantic embeddings. Native app Stop/marker-absence/fresh-turn
+passes. Full regression and selected desktop/mobile-view text/selection/history/
+reload/private-PM2 cleanup pass. Selected native browser supported decisions,
+queues/Stop/reconnect/explicit Resume and usage/restart now pass independently.
+Mobile Stop intentionally closes its socket before HTTP abort; acceptance uses
+awaited HTTP drain, durable interrupted history and actual observed process
+absence, not an impossible live terminal on that closed socket. Full workflows
+and physical devices remain uncertified; primitive receipts remain historical.
+
+No independent mobile account setup, credentials, installation/update flow, PWA
+manifest or service-worker contract change is introduced. Public eligibility,
+stable updater suppression, other native platforms and physical-mobile acceptance
+remain separate limitations. Focused coverage belongs to
+`test/antigravityMobileCatalog.test.ts`, `test/antigravityMobileSettings.test.ts`,
+`test/mobileAppModel.test.ts` and
+`test/antigravityUiProbe.test.ts`; `scripts/probe-antigravity-ui.ts` is the selected
+native browser probe; its selected text scope passes, not full mobile parity. See
+[Antigravity local-chat specification](spec-antigravity.md) and
+[acceptance boundaries](research/antigravity-capability-decisions.md).
+
 CoCo P1 extends shared profile/capability types and pure eligibility contracts
 without adding a mobile runtime choice or UI flow. No PWA metadata, assets or
 administration behavior changes. See [CoCo foundations](spec-cortex-code.md);
@@ -64,6 +158,26 @@ P6 C40 certifies the existing Routine backend paths with CoCo, including
 proposals, manual/scheduled runs, files/history and timeout. It adds no mobile
 UI, routes, frames, assets or manifest changes. Full mobile Routine/proposal
 interaction acceptance remains part of the later client gates.
+
+Antigravity A37 certifies the same server-side Routine paths in its scoped native
+fixture, not a mobile Routine management feature. Existing browser-safe contracts, routes,
+frames and PWA metadata remain unchanged. The scheduler skips overdue active
+reservations instead of counting rejected overlap as a new start. No mobile
+source/asset changes are required; native service evidence does not certify
+mobile proposal or Routine interactions. Both clients remain in verification.
+
+Antigravity A38 is research-only and concludes with strict-tool/Memory deferral.
+It changes no capability/contract/frame, mobile source, PWA metadata or assets.
+Existing unavailable selections remain unavailable; native research does not
+authorize mobile restricted processors. Client typechecks/builds remain gates.
+
+Antigravity A40 PNG input reuses current filename-only upload references,
+pending-attachment ownership, OCR request options/cache/draft handling and queued
+send pipeline. No new PWA metadata or mobile screen is introduced. Only exact
+verified model1.5.9 image capability is projected. Native media browser scope
+must verify actual OCR/immediate pixels and persisted queuedimage reload/autodrain;
+pending questions still disable composer Queue. Its actual queue route scenario
+is not composer queue admission certification or physical-mobile evidence.
 
 C41 processor preflights and preserved global/workspace settings also apply to
 mobile/programmatic callers. Unsupported profiles fail before execution without
@@ -266,9 +380,9 @@ The PWA currently covers:
 - Message pin/unpin through `PATCH /api/chat/conversations/:id/messages/:messageId/pin`. The chat view renders a sticky pinned-message strip below the topbar with pinned count, active pinned preview, dot indicators, and previous/next controls; tapping a pinned item scrolls the transcript to that message and briefly outlines it. Pinned bubbles render a small dashed `PINNED` strip and accent left rail. Each active-session message exposes Copy, Copy MD, and Pin/Unpin as a compact icon pill in the message heading.
 - Create conversation via `POST /api/chat/conversations`. The New Conversation working directory is a full-width read-only path display with Browse and Default actions on the following row, and its Create/Cancel controls use the same prototype-style icon button treatment as other mobile sheets. If the conversation list is filtered to a single workspace, opening New Conversation preselects that workspace path and the folder picker opens there; if `All conversations` is selected, the modal keeps the current server settings/default behavior. When the selected runtime is Claude Code/Claude Code Interactive and the selected model supports `xhigh`, the current Run Settings Mode selection is included as `claudeCodeMode` (`"ultracode"` or `null` for Default); otherwise the field is omitted. The folder picker mirrors the desktop web picker: it navigates directories through `GET /api/chat/browse`, can toggle hidden folders, create folders through `POST /api/chat/mkdir`, delete the current folder through `POST /api/chat/rmdir`, select the current folder, or choose the server default by omitting `workingDir`. Folder picker toolbar/footer actions use the same compact icon button styling as the Files sheet, with New folder positioned before Delete, plus Use Default, Cancel, and Select. Parent navigation is exposed as the first row in the directory list when a parent exists.
 - Rename, archive, restore, and delete conversation.
-- Reset session via `POST /api/chat/conversations/:id/reset`. The action closes the conversation sheet immediately, shows the chat loading state while the server archives/summarizes the ending session, replaces the open chat with the returned empty active session, clears pending interaction/attachment state, clears the in-memory list preview for that row, and then refreshes the authoritative conversation list so message count, title, and last-message preview match the server. When the stored conversation profile no longer exists, the PWA includes `{ cliProfileId, backend }` for the selected replacement profile if the current picker, a single backend-compatible profile, or the sole enabled profile provides an unambiguous repair. If no replacement can be chosen, reset is blocked locally with an error instead of sending an ambiguous request.
+- Reset session via `POST /api/chat/conversations/:id/reset`. The action closes the conversation sheet immediately, shows the chat loading state while the server archives/summarizes the ending session, replaces the open chat with the returned empty active session, clears pending interaction state, aborts any in-flight attachment uploads/OCR while preserving completed composer uploads and typed drafts (`retireTransientAttachmentWork({ preserveCompleted: true })`), clears the in-memory list preview for that row, and then refreshes the authoritative conversation list so message count, title, and last-message preview match the server. Switching conversations likewise retains per-conversation drafts and completed uploads in memory while aborting in-flight XHRs. When the stored conversation profile no longer exists, the PWA includes `{ cliProfileId, backend }` for the selected replacement profile if the current picker, a single backend-compatible profile, or the sole enabled profile provides an unambiguous repair. If no replacement can be chosen, reset is blocked locally with an error instead of sending an ambiguous request.
 - Sessions sheet via `GET /api/chat/conversations/:id/sessions`. The sheet renders one compact card per session with mono session/date metadata, a serif session title, summary body text, a dashed stats footer, and equal-width `View` / `Share` action buttons. Current sessions are marked with a cyan left rail and live footer status. `Share` opens the existing session markdown download URL.
-- Read-only session viewer via `GET /api/chat/conversations/:id/sessions/:num/messages`. Tapping `View` closes the sheet and opens a full-screen frozen transcript with a `Sessions` back button, session share action, read-only turn marker, compact message action pills, pinned-state strips, a three-cell session meter, and a locked read-only footer. The current session view uses the already-loaded active conversation messages; historical sessions load from the session messages endpoint.
+- Read-only session viewer via `GET /api/chat/conversations/:id/sessions/:num/messages`. Tapping `View` closes the sheet and opens a full-screen frozen transcript with a `Sessions` back button, session share action, read-only turn marker, compact message action pills (omitting interactive `Pin`), existing pinned-state strips, a three-cell session meter, and a locked read-only footer. The current session view uses the already-loaded active conversation messages; historical sessions load from the session messages endpoint.
 - The conversation action sheet's **Share Markdown** action opens a picker with **All sessions** and **Current session**. All sessions opens `GET /api/chat/conversations/:id/download`; current session opens `GET /api/chat/conversations/:id/sessions/:sessionNumber/download` for the active session shown in the chat screen.
 - Send message via `POST /api/chat/conversations/:id/message`. Submitting a normal chat message clears the composer immediately, appends a local pending user bubble, patches the open conversation's runtime metadata to the selected profile/backend/model/effort/Claude Code mode/Codex speed for that turn, marks the conversation as streaming, and shows an assistant live bubble with animated three-dot placeholder before the REST response returns. A synchronous send-in-flight guard prevents a second tap or stale render from issuing another normal send while the first POST is unresolved. This optimistic runtime patch makes the live assistant heading use the newly selected CLI identity during the first turn after changing profiles on an empty session. The request includes `claudeCodeMode: "ultracode"` only for Claude Code-family models that support `xhigh`, includes `claudeCodeMode: null` when the user explicitly chooses Default, and omits the field for other backends/models. When the server acknowledges the message, the pending user bubble is replaced with the returned `userMessage`; if the request fails before any active server stream is visible, the pending bubble is removed, the draft/attachments are restored, and the conversation runtime metadata reverts to the pre-send snapshot. `409 { error: "Conversation is already streaming" }` is a recoverable active-stream collision: the PWA removes only the optimistic pending message, restores the draft/attachments, keeps or re-enters active streaming state, clears the inline error banner, and reconnects through the normal WebSocket replay path instead of requiring the user to leave and reopen the conversation. For non-conflict send failures, the PWA first checks `GET /api/chat/active-streams`; when the server is still active, it treats the turn as accepted, keeps the composer cleared, keeps the optimistic user bubble visible, reconnects the stream, and fetches the server conversation to replace the optimistic bubble with the persisted user message when it is already available. The assistant placeholder switches to streamed Markdown on the first `text`/`thinking` frame and clears when an `assistant_message`, terminal `done`, abort, or non-streaming send completion finishes the turn.
 - Stop stream via `POST /api/chat/conversations/:id/abort`. Close the local stream socket immediately, but retain streaming state until the abort request and conversation/goal/list refreshes complete. Send must remain unavailable while the server is still finalizing the aborted turn, including a delayed abort response, so immediate replacement does not collide with the old stream.

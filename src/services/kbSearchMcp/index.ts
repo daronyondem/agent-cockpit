@@ -47,12 +47,15 @@ export interface KbSearchChatService {
   getKbConvertedDir(hash: string): string;
   getKbVectorStore(hash: string, dimensions?: number): Promise<KbVectorStore | null>;
   getWorkspaceKbEmbeddingConfig(hash: string): Promise<EmbeddingConfig | undefined>;
+  getWorkspaceKbEnabled?(hash: string): Promise<boolean>;
 }
 
 export interface KbSearchMcpServer {
   router: express.Router;
   issueKbSearchSession(sessionKey: string, hash: string): { token: string; mcpServers: McpServerConfig[] };
   revokeKbSearchSession(sessionKey: string): void;
+  revokeWorkspaceSessions(workspaceHash: string): void;
+  revokeAllSessions(): void;
 }
 
 // ── Constants ───────────────────────────────────────────────────────────────
@@ -111,13 +114,14 @@ export function createKbSearchMcpServer(
     token: string;
     mcpServers: McpServerConfig[];
   } {
-    // Reuse existing token for this session key if one is live.
+    // Reuse existing token for this session key only when it still points at the same workspace.
     const cachedToken = byKey.get(sessionKey);
     const cached = cachedToken ? sessions.get(cachedToken) : undefined;
     let token: string;
-    if (cached) {
+    if (cached && cached.workspaceHash === hash) {
       token = cached.token;
     } else {
+      if (cachedToken) revokeKbSearchSession(sessionKey);
       token = mintToken();
       sessions.set(token, { token, workspaceHash: hash, createdAt: Date.now() });
       byKey.set(sessionKey, token);
@@ -147,6 +151,21 @@ export function createKbSearchMcpServer(
     if (!token) return;
     sessions.delete(token);
     byKey.delete(sessionKey);
+  }
+
+  function revokeWorkspaceSessions(workspaceHash: string): void {
+    for (const [token, session] of sessions) {
+      if (session.workspaceHash !== workspaceHash) continue;
+      sessions.delete(token);
+    }
+    for (const [key, token] of byKey) {
+      if (!sessions.has(token)) byKey.delete(key);
+    }
+  }
+
+  function revokeAllSessions(): void {
+    sessions.clear();
+    byKey.clear();
   }
 
   function expandSearchQuery(hash: string, query: string) {
@@ -682,6 +701,10 @@ export function createKbSearchMcpServer(
     }
 
     try {
+      const enabled = await chatService.getWorkspaceKbEnabled?.(session.workspaceHash);
+      if (enabled === false) {
+        return res.status(403).json({ error: 'Knowledge Base is disabled for this workspace' });
+      }
       const result = await TOOL_HANDLERS[tool](session.workspaceHash, args ?? {});
       return res.json(result);
     } catch (err) {
@@ -690,5 +713,5 @@ export function createKbSearchMcpServer(
     }
   });
 
-  return { router, issueKbSearchSession, revokeKbSearchSession };
+  return { router, issueKbSearchSession, revokeKbSearchSession, revokeWorkspaceSessions, revokeAllSessions };
 }

@@ -10,9 +10,11 @@ import { grokAuthenticationStatus, resolveGrokCliRuntime } from './backends/grok
 import { resolveCopilotCliRuntime } from './backends/copilot';
 import { probeCopilotProfile } from './backends/copilotProfileStatus';
 import { CopilotDeviceAuthJob } from './backends/copilotDeviceAuth';
+import { checkAntigravityProfile } from './backends/antigravity';
 import { buildCliCommandInvocation, type CliCommandResolution } from './cliCommandResolver';
 import { CortexAuth } from './cortexAuth';
 import { isSetupAccountCliProfile } from './cliProfiles';
+import type { AntigravityAdmission } from './backends/antigravityAdmission';
 
 export type { CliAuthJobStatus, CliAuthEventType, CliAuthEvent, CliAuthJobSnapshot, CliAuthCheckResult } from '../types';
 
@@ -40,9 +42,12 @@ export class CliProfileAuthService {
   private readonly _statusPollIntervalMs: number;
   private readonly _jobs = new Map<string, { snapshot: CliAuthJobSnapshot; child?: ChildProcess; timeout?: NodeJS.Timeout }>();
   private readonly _copilotChecks = new Map<AbortController, Promise<void>>();
+  private readonly _antigravityChecks = new Map<AbortController, Promise<CliAuthCheckResult>>();
+  private _antigravityCleanupFailed = false;
   private _copilotLogin?: CopilotDeviceAuthJob;
   private readonly _onCopilotAuthChanged?: () => Promise<void>;
   private _closed = false;
+  private readonly _antigravityAdmission?: () => AntigravityAdmission | undefined;
 
   constructor(baseDir: string, opts: {
     cortexAuth?: CortexAuth;
@@ -51,6 +56,7 @@ export class CliProfileAuthService {
     statusPollTimeoutMs?: number;
     statusPollIntervalMs?: number;
     onCopilotAuthChanged?: () => Promise<void>;
+    antigravityAdmission?: () => AntigravityAdmission | undefined;
   } = {}) {
     this._baseDir = baseDir;
     this.cortexAuth = opts.cortexAuth || new CortexAuth();
@@ -59,6 +65,11 @@ export class CliProfileAuthService {
     this._statusPollTimeoutMs = opts.statusPollTimeoutMs ?? DEFAULT_STATUS_POLL_TIMEOUT_MS;
     this._statusPollIntervalMs = opts.statusPollIntervalMs ?? DEFAULT_STATUS_POLL_INTERVAL_MS;
     this._onCopilotAuthChanged = opts.onCopilotAuthChanged;
+    this._antigravityAdmission = opts.antigravityAdmission;
+  }
+
+  get hasActiveAntigravityChecks(): boolean {
+    return this._antigravityChecks.size > 0;
   }
 
   defaultConfigDir(profile: Pick<CliProfile, 'id'>): string {
@@ -74,6 +85,7 @@ export class CliProfileAuthService {
     const profiles = Array.isArray(settings.cliProfiles) ? settings.cliProfiles : [];
     const profile = profiles.find(candidate => candidate.id === profileId);
     if (!profile) throw new Error(`CLI profile not found: ${profileId}`);
+    if (profile.harness === 'antigravity') return { settings, profile, changed: false };
     this._assertCanAuth(profile);
 
     if (profile.harness === 'copilot') return { settings, profile, changed: false };
@@ -109,6 +121,7 @@ export class CliProfileAuthService {
   async checkProfile(profile: CliProfile): Promise<CliAuthCheckResult> {
     try {
       if (this._closed) throw new Error('CLI authentication service is shutting down.');
+      if (profile.harness === 'antigravity') return await this._checkAntigravityAccess(profile);
       if (profile.harness === 'cortex-code') return this.cortexAuth.check(profile);
       this._assertSupported(profile);
       const runtime = await this._runtimeFor(profile);
@@ -166,7 +179,11 @@ export class CliProfileAuthService {
         ...(checkStatus === 'ok' ? {} : { error: output || status.error || 'CLI status check reported that this profile is not authenticated.' }),
       };
     } catch (err: unknown) {
-      const message = (err as Error).message || String(err);
+      const rawMessage = (err as Error).message || String(err);
+      const message = profile.harness === 'antigravity'
+        ? this._closed ? 'CLI authentication service is shutting down.'
+          : 'Antigravity saved-auth cleanup failed; restart the server before another check.'
+        : rawMessage;
       const unsupported = profile.harness === 'kiro';
       return {
         profileId: profile.id,
@@ -177,6 +194,7 @@ export class CliProfileAuthService {
         status: unsupported ? 'unsupported' : message.includes('ENOENT') ? 'unavailable' : 'error',
         output: '',
         error: message,
+        ...(profile.harness === 'antigravity' ? { antigravity: { reason: this._closed ? 'cancelled' as const : 'cleanup-failed' as const } } : {}),
       };
     }
   }
@@ -290,10 +308,37 @@ export class CliProfileAuthService {
     }
     const checks = [...this._copilotChecks.values()];
     for (const controller of this._copilotChecks.keys()) controller.abort();
-    return Promise.allSettled([...checks, ...(login ? [login.completion] : []), this.cortexAuth.drain()]).then(results => {
+    const antigravityChecks = [...this._antigravityChecks.values()];
+    for (const controller of this._antigravityChecks.keys()) controller.abort();
+    return Promise.allSettled([...checks, ...antigravityChecks, ...(login ? [login.completion] : []), this.cortexAuth.drain()]).then(results => {
       const failure = results.find(result => result.status === 'rejected');
       if (failure?.status === 'rejected') throw failure.reason;
     });
+  }
+
+  private _checkAntigravityAccess(profile: CliProfile): Promise<CliAuthCheckResult> {
+    if (this._antigravityCleanupFailed) throw new Error('Antigravity saved-auth cleanup failed; restart the server before another check.');
+    const admission = this._antigravityAdmission?.(); admission?.assert();
+    const controller = new AbortController();
+    const pending = Promise.resolve().then(() => {
+      if (this._closed || controller.signal.aborted) return {
+        profileId: profile.id, harness: profile.harness, command: profile.command || 'agy',
+        available: false, authenticated: null, status: 'error' as const, output: '',
+        error: 'CLI authentication service is shutting down.',
+      };
+      admission?.assert();
+      return (admission ? checkAntigravityProfile(profile, controller.signal, admission) : checkAntigravityProfile(profile, controller.signal))
+        .then(result => controller.signal.aborted
+        ? { ...result, authenticated: null, status: 'error' as const, antigravity: { reason: 'cancelled' as const },
+          output: 'Antigravity saved-auth check cancelled during shutdown.', error: 'Antigravity saved-auth check cancelled during shutdown.' }
+        : result);
+    });
+    this._antigravityChecks.set(controller, pending);
+    // Rejected cleanup remains visible to shutdown; never report a successful drain.
+    void pending.then(() => { this._antigravityChecks.delete(controller); }, () => {
+      this._antigravityCleanupFailed = true; admission?.fail();
+    });
+    return pending;
   }
 
   private _startCopilotAuth(profile: CliProfile): CliAuthJobSnapshot {
@@ -334,12 +379,14 @@ export class CliProfileAuthService {
   }
 
   private _assertSupported(profile: CliProfile): void {
+    if (profile.harness === 'antigravity') throw new Error('Google Antigravity saved-auth checks require the dedicated local chat runtime.');
     if (profile.harness !== 'codex' && profile.harness !== 'claude-code' && profile.harness !== 'opencode' && profile.harness !== 'grok-build' && profile.harness !== 'copilot') {
       throw new Error('CLI status checks are not supported for Kiro profiles yet.');
     }
   }
 
   private _assertCanAuth(profile: CliProfile): void {
+    if (profile.harness === 'antigravity') throw new Error('Use existing terminal agy login; guided login is not supported.');
     if (profile.harness !== 'codex' && profile.harness !== 'claude-code' && profile.harness !== 'grok-build' && profile.harness !== 'cortex-code' && profile.harness !== 'copilot') {
       throw new Error(profile.harness === 'opencode'
         ? 'Remote authentication is not supported for OpenCode profiles yet. Configure OpenCode with opencode auth login.'
@@ -394,6 +441,7 @@ export class CliProfileAuthService {
     if (profile.harness === 'grok-build') return 'grok';
     if (profile.harness === 'copilot') return 'copilot';
     if (profile.harness === 'cortex-code') return 'cortex';
+    if (profile.harness === 'antigravity') return 'agy';
     return 'kiro-cli';
   }
 

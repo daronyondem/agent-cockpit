@@ -8,9 +8,14 @@ export function useProfileBackends(){
   React.useEffect(() => {
     const reset = () => { scope.generation++; scope.pending.clear(); setCatalogs({}); };
     window.addEventListener('agent-cockpit-settings-saved', reset);
-    return () => { scope.generation++; scope.pending.clear(); window.removeEventListener('agent-cockpit-settings-saved', reset); };
+    window.addEventListener('agent-cockpit-profile-metadata-invalidated', reset);
+    return () => {
+      scope.generation++; scope.pending.clear();
+      window.removeEventListener('agent-cockpit-settings-saved', reset);
+      window.removeEventListener('agent-cockpit-profile-metadata-invalidated', reset);
+    };
   }, [scope]);
-  const load = React.useCallback((profileId, key = profileId, refresh = false) => {
+  const load = React.useCallback((profileId, key = profileId, refresh = false, model) => {
     if (!profileId || (!refresh && Object.hasOwn(catalogs, key)) || scope.pending.has(key)) return;
     scope.pending.add(key);
     const owner = scope.generation;
@@ -19,7 +24,8 @@ export function useProfileBackends(){
       scope.pending.delete(key);
       setCatalogs(prev => ({ ...prev, [key]: backend }));
     };
-    AgentApi.getCliProfileMetadata(profileId).then(accept).catch(() => accept(null));
+    const request = model ? AgentApi.getCliProfileMetadata(profileId, model) : AgentApi.getCliProfileMetadata(profileId);
+    request.then(accept).catch(() => accept(null));
   }, [catalogs, scope]);
   return [catalogs, load];
 }

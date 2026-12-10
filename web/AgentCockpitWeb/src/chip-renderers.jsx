@@ -2,6 +2,7 @@ import { UsageProjection } from './usageProjection.ts';
 import { CopilotUsageDetails } from './chat/copilotUsage.jsx';
 import { GrokBillingSection } from './chat/grokBillingSection.jsx';
 import { CortexTokenCard } from './chat/cortexUsage.jsx';
+import { AntigravityTokenCard } from './chat/antigravityUsage.jsx';
 import { isUsageCostUnavailable, usageTokenTotal as _usageTotalTokens } from '../../../src/contracts/usagePresentation';
 /* ============================================================
    ContextChip renderers — per-CLI registry
@@ -638,6 +639,15 @@ function DefaultTokenCard({ usage }){
 }
 
 const CHIP_RENDERERS = {
+  'antigravity': {
+    renderChipText(usage){
+      const total = _usageTotalTokens(usage);
+      const context = usage.contextUsagePercentage;
+      const base = context === undefined ? `${_fmtTokensShort(total)} tokens` : `${context.toFixed(2)}% context · ${_fmtTokensShort(total)} tokens`;
+      return isUsageCostUnavailable(usage, 'antigravity') ? `${base} · cost n/a` : _withCostSuffix(base, usage);
+    },
+    renderTooltipCard(usage){ return <AntigravityTokenCard usage={usage}/>; },
+  },
   'cortex-code': {
     renderChipText(usage){
       const total = _usageTotalTokens(usage);

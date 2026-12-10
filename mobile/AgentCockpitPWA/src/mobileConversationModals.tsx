@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { ANTIGRAVITY_UNAVAILABLE_REASON } from '../../../src/contracts/cliProfiles';
 import type { AgentCockpitAPI } from './api';
 import { modelDisplayLabel } from './appModel';
 import {
@@ -373,8 +374,11 @@ export function MarkdownShareModal(props: {
 
 export function RunSettingsModal(props: {
   profiles: Array<{ id: string; name: string }>;
+  selectedProfile?: { id: string; name: string; harness?: string; disabled?: boolean };
+  runtimeImplemented?: boolean;
   selectedCliProfileId?: string;
   selectedBackendMetadata?: BackendMetadata;
+  selectedBackendID?: string;
   selectedModel?: string;
   selectedEffort?: EffortLevel;
   selectedClaudeCodeMode?: ClaudeCodeMode | 'default';
@@ -390,34 +394,64 @@ export function RunSettingsModal(props: {
   onClaudeCodeMode: (mode: ClaudeCodeMode | 'default' | undefined) => void;
   onServiceTier: (serviceTier: ServiceTier | 'default' | undefined) => void;
 }) {
+  const runtimeImplemented = props.runtimeImplemented !== false;
+  const backendID = props.selectedProfile?.harness || props.selectedBackendID || props.selectedBackendMetadata?.id;
+  const nativeCatalog = backendID === 'cortex-code' || backendID === 'antigravity';
+  const models = props.selectedBackendMetadata?.models || [];
+  const savedModelUnavailable = !!props.selectedModel && !models.some(model => model.id === props.selectedModel);
+  const nativeEffortUnavailable = nativeCatalog && (!models.length || savedModelUnavailable);
+  const unavailableReason = props.selectedProfile?.disabled ? 'Saved CLI profile is disabled. Choose an enabled replacement.'
+    : props.selectedCliProfileId && !props.selectedProfile ? 'Saved CLI profile is missing. Choose a replacement.'
+      : backendID === 'antigravity' ? 'Saved Antigravity profile requires shared terminal login. Update it in Settings or choose a replacement.' : ANTIGRAVITY_UNAVAILABLE_REASON;
   return (
     <Modal title="Run Settings" className="settings-modal" onClose={props.onClose}>
       <div className="modal-scroll run-settings-scroll">
         {props.locked ? <p className="meta">Profile is locked after a session has messages.</p> : null}
+        {!runtimeImplemented ? <p className="meta" role="status">{unavailableReason}</p> : null}
         <strong>Profile</strong>
         <div className="choice-grid">
-          {props.profiles.map((profile) => <Choice key={profile.id} label={profile.name} selected={props.selectedCliProfileId === profile.id} disabled={props.locked} onClick={() => props.onProfile(profile.id)} />)}
+          {!runtimeImplemented && (props.selectedProfile || props.selectedCliProfileId)
+            ? <Choice label={`${props.selectedProfile?.name || props.selectedCliProfileId} (unavailable)`} selected disabled onClick={() => {}} /> : null}
+          {props.profiles.filter(profile => runtimeImplemented || profile.id !== props.selectedCliProfileId)
+            .map((profile) => <Choice key={profile.id} label={profile.name} selected={props.selectedCliProfileId === profile.id} disabled={props.locked} onClick={() => props.onProfile(profile.id)} />)}
         </div>
         <strong>Model</strong>
-        {props.selectedBackendMetadata?.modelCatalog?.source === 'fallback' ? <p className="meta">Fallback models. {props.selectedBackendMetadata.modelCatalog.reason}</p> : null}
-        {props.selectedBackendMetadata?.id === 'copilot' && props.selectedModel && !props.selectedBackendMetadata.models?.some(model => model.id === props.selectedModel)
-          ? <p className="meta">{props.selectedModel} is unavailable for this profile. Choose a model from the current list.</p> : null}
-        {props.selectedBackendMetadata?.id === 'cortex-code' && props.selectedModel && !props.selectedBackendMetadata.models?.some(model => model.id === props.selectedModel)
-          ? <p className="meta">{props.selectedBackendMetadata.models?.length ? 'Saved model unavailable. Choose a current model to change effort.' : 'CoCo model choices are unavailable. Refresh or check Cortex login in Settings.'}</p> : null}
-        <div className="choice-grid">
-          {(props.selectedBackendMetadata?.models || []).map((model) => <Choice key={model.id} label={modelDisplayLabel(model)} selected={props.selectedModel === model.id} onClick={() => props.onModel(model.id)} />)}
-        </div>
-        {props.supportedEfforts.length || (props.selectedBackendMetadata?.id === 'cortex-code' && props.selectedEffort) ? (
+        {!runtimeImplemented ? (
+          <div className="choice-grid">
+            {props.selectedModel ? <Choice label={props.selectedModel} selected disabled onClick={() => {}} /> : null}
+          </div>
+        ) : (
+          <>
+            {props.selectedBackendMetadata?.modelCatalog?.source === 'fallback' ? <p className="meta">Fallback models. {props.selectedBackendMetadata.modelCatalog.reason}</p> : null}
+            {props.selectedBackendMetadata?.id === 'copilot' && props.selectedModel && !props.selectedBackendMetadata.models?.some(model => model.id === props.selectedModel)
+              ? <p className="meta">{props.selectedModel} is unavailable for this profile. Choose a model from the current list.</p> : null}
+            {props.selectedBackendMetadata?.id === 'cortex-code' && props.selectedModel && !props.selectedBackendMetadata.models?.some(model => model.id === props.selectedModel)
+              ? <p className="meta">{props.selectedBackendMetadata.models?.length ? 'Saved model unavailable. Choose a current model to change effort.' : 'CoCo model choices are unavailable. Refresh or check Cortex login in Settings.'}</p> : null}
+            {backendID === 'antigravity' && (!models.length || savedModelUnavailable)
+              ? <p className="meta" role="status">{models.length ? 'Saved model unavailable. Choose a current model to change effort.' : 'Antigravity model choices are unavailable while discovery is loading or could not complete. Check login in Settings. Runtime availability is verified on the server.'}</p> : null}
+            {backendID === 'antigravity' && models.length > 0 && !savedModelUnavailable && !props.supportedEfforts.length
+              ? <p className="meta" role="status">Antigravity effort choices are loading or unavailable for this model. Omitted effort uses the native default.</p> : null}
+            <div className="choice-grid">
+              {nativeCatalog && savedModelUnavailable ? <Choice label={`${props.selectedModel} (saved)`} selected disabled onClick={() => {}} /> : null}
+              {(props.selectedBackendMetadata?.models || []).map((model) => <Choice key={model.id} label={modelDisplayLabel(model)} selected={props.selectedModel === model.id} onClick={() => props.onModel(model.id)} />)}
+            </div>
+          </>
+        )}
+        {(runtimeImplemented ? props.supportedEfforts.length || (nativeCatalog && props.selectedEffort) : props.selectedEffort) ? (
           <>
             <strong>Effort</strong>
             <div className="choice-grid">
-              {props.selectedBackendMetadata?.id === 'cortex-code' && props.selectedEffort && !props.supportedEfforts.includes(props.selectedEffort)
+              {runtimeImplemented && backendID === 'antigravity'
+                ? <Choice label="Runtime default" selected={props.selectedEffort === undefined} onClick={() => props.onEffort(undefined)} /> : null}
+              {!runtimeImplemented && props.selectedEffort
+                ? <Choice label={props.selectedEffort} selected disabled onClick={() => {}} /> : null}
+              {runtimeImplemented && nativeCatalog && props.selectedEffort && !props.supportedEfforts.includes(props.selectedEffort)
                 ? <Choice label={`${props.selectedEffort} (saved)`} selected disabled onClick={() => {}} /> : null}
-              {props.supportedEfforts.map((effort) => <Choice key={effort} label={effort} selected={props.selectedEffort === effort} onClick={() => props.onEffort(effort)} />)}
+              {runtimeImplemented ? props.supportedEfforts.map((effort) => <Choice key={effort} label={effort} selected={props.selectedEffort === effort} disabled={nativeEffortUnavailable} onClick={() => props.onEffort(effort)} />) : null}
             </div>
           </>
         ) : null}
-        {props.claudeCodeModeEnabled ? (
+        {runtimeImplemented && backendID !== 'antigravity' && props.claudeCodeModeEnabled ? (
           <>
             <strong>Mode</strong>
             <div className="choice-grid">
@@ -426,7 +460,7 @@ export function RunSettingsModal(props: {
             </div>
           </>
         ) : null}
-        {props.serviceTierEnabled ? (
+        {runtimeImplemented && backendID !== 'antigravity' && props.serviceTierEnabled ? (
           <>
             <strong>Speed</strong>
             <div className="choice-grid">

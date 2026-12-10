@@ -177,10 +177,7 @@ export function chooseResetProfileRepair<T extends { id: string; harness: string
   if (!storedProfileMissing) {
     return null;
   }
-  const backendMatches = availableProfiles.filter((profile) => backendIdForProfile(profile) === conversation.backend);
-  return availableProfiles.find((profile) => profile.id === selectedCliProfileId)
-    || (backendMatches.length === 1 ? backendMatches[0] : null)
-    || (availableProfiles.length === 1 ? availableProfiles[0] : null);
+  return availableProfiles.find((profile) => profile.id === selectedCliProfileId) || null;
 }
 
 export function streamReconnectDelayMs(attempts: number): number {
@@ -465,6 +462,9 @@ export function applyConversationRuntimeSelection<T extends Pick<Conversation, '
     effort: selection.effort || conversation.effort,
     serviceTier: backend === 'codex' && selection.serviceTier === 'fast' ? 'fast' : undefined,
   };
+  if (backend === 'antigravity' && selection.effort == null) {
+    delete next.effort;
+  }
   if (!isClaudeBackend(backend) || selection.claudeCodeMode === null) {
     delete next.claudeCodeMode;
   } else if (selection.claudeCodeMode === 'ultracode') {

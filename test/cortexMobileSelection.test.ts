@@ -2,10 +2,12 @@
 import { act, createElement, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { loadMobileModule } from './mobileModuleLoader';
-const { useRunSelection } = loadMobileModule('useRunSelection.ts', { react: require('react'), './appModel': loadMobileModule('appModel.ts') });
+const { useRunSelection } = loadMobileModule('useRunSelection.ts', { react: require('react'), './appModel': loadMobileModule('appModel.ts'),
+  '../../../src/contracts/cliProfiles': require('../src/contracts/cliProfiles') });
 const jsx = { 'react/jsx-runtime': require('react/jsx-runtime') };
 const { ActionsModal, RunSettingsModal } = loadMobileModule('mobileConversationModals.tsx', {
   ...jsx, react: require('react'), './appModel': loadMobileModule('appModel.ts'),
+  '../../../src/contracts/cliProfiles': require('../src/contracts/cliProfiles'),
   './mobileIcons': loadMobileModule('mobileIcons.tsx', jsx), './mobilePrimitives': loadMobileModule('mobilePrimitives.tsx', jsx),
 });
 

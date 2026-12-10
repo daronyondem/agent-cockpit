@@ -4,7 +4,7 @@ import type {
   ModelOption,
   OneShotMediaTransport,
 } from './responses';
-import { parseCortexCodeProfileConfig } from './cliProfiles';
+import { ANTIGRAVITY_UNAVAILABLE_REASON, isCliProfileRuntimeImplemented, parseCortexCodeProfileConfig } from './cliProfiles';
 
 /** Only the browser-safe metadata fields needed by selection checks. */
 export type BackendCapabilityMetadata = Pick<BrowserBackendMetadata, 'id' | 'label' | 'capabilities' | 'models'>;
@@ -26,6 +26,9 @@ export function checkProcessorProfileEligibility(
   request: Extract<BackendRoleRequest, { role: 'restrictedText' | 'toolEnabled' }>,
 ): BackendRoleEligibility {
   if (profile.disabled) return { ok: false, reason: 'profile-disabled', message: 'Selected CLI profile is disabled.' };
+  if (!isCliProfileRuntimeImplemented(profile)) {
+    return { ok: false, reason: 'backend-unavailable', message: ANTIGRAVITY_UNAVAILABLE_REASON };
+  }
   if (profile.harness === 'cortex-code' || metadata?.id === 'cortex-code') {
     try { parseCortexCodeProfileConfig(profile.cortexCode); }
     catch { return { ok: false, reason: 'profile-unconfigured', message: 'Configure a named Snowflake connection for this CLI profile.' }; }
@@ -48,10 +51,14 @@ export function checkBackendRoleEligibility(
   request: BackendRoleRequest,
 ): BackendRoleEligibility {
   if (!metadata) return { ok: false, reason: 'backend-unavailable', message: 'Selected backend is unavailable.' };
+  if (!isCliProfileRuntimeImplemented({ harness: metadata.id })) {
+    return { ok: false, reason: 'backend-unavailable', message: ANTIGRAVITY_UNAVAILABLE_REASON };
+  }
   const capabilities = metadata.capabilities;
   const unavailable = (): BackendRoleEligibility => ({ ok: false, reason: 'unsupported-role',
     message: `${metadata.label} does not support ${request.role === 'toolEnabled' ? 'tool-enabled background work'
       : request.role === 'restrictedText' ? 'tool-free processors' : request.role}.` });
+  if (metadata.id === 'antigravity' && request.role !== 'chat' && request.role !== 'questionReply' && request.role !== 'toolEnabled') return unavailable();
   switch (request.role) {
     case 'chat': return { ok: true };
     case 'questionReply': return capabilities?.userQuestions === true ? { ok: true } : unavailable();
@@ -61,7 +68,7 @@ export function checkBackendRoleEligibility(
     case 'steering': return capabilities?.stdinInput === true ? { ok: true } : unavailable();
   }
   const oneShot = capabilities?.oneShot;
-  const legacy = metadata.id !== 'cortex-code' && oneShot === undefined;
+  const legacy = metadata.id !== 'cortex-code' && metadata.id !== 'antigravity' && oneShot === undefined;
   if (!legacy && oneShot?.[request.role] !== true) return unavailable();
   if (request.sequential && !legacy && oneShot?.sequential !== true) {
     return { ok: false, reason: 'unsupported-sequential', message: `${metadata.label} does not support sequential processor calls.` };

@@ -14,11 +14,16 @@ import type {
 
 export type { RunOneShotAttachment } from '../../types';
 
+/** Cleanup could not prove the owned runtime drained; cancellation must not hide it. */
+export class BackendCleanupError extends Error {}
+
 export interface BackendCallOptions {
   /** Full CLI profile for adapters that support profile-isolated runtimes. */
   cliProfile?: CliProfile;
   /** Invalidate a model catalog after an explicit account/access check. */
   refreshModels?: boolean;
+  /** Optional model-scoped native configuration discovery; never an inference request. */
+  model?: string;
 }
 
 export interface RunOneShotOptions {
@@ -58,6 +63,8 @@ export interface RunOneShotOptions {
    * files through their structured attachment channel.
    */
   attachments?: RunOneShotAttachment[];
+  /** Server-owned image snapshot prepared at the chat OCR ownership boundary. */
+  attachmentImageBytes?: readonly Buffer[];
 }
 
 /**

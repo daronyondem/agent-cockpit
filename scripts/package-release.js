@@ -6,6 +6,7 @@ const os = require('os');
 const path = require('path');
 const { execFileSync } = require('child_process');
 const AdmZip = require('adm-zip');
+const { inspectBundle, stageBundle } = require('./antigravity-native-bundle');
 
 const ROOT_FILES = [
   '.env.example',
@@ -84,6 +85,10 @@ function parseArgs(argv) {
     } else if (arg === '--commit') {
       args.commit = next;
       i += 1;
+    } else if (arg === '--native-helper-dir') {
+      if (!next || !path.isAbsolute(next)) throw new Error('Native helper directory must be absolute');
+      args.nativeHelperDir = next;
+      i += 1;
     } else if (arg === '--help' || arg === '-h') {
       args.help = true;
     } else {
@@ -102,6 +107,7 @@ Options:
   --root <path>         Repository root to package. Defaults to the current directory.
   --source-ref <ref>    Source ref recorded in release-manifest.json. Defaults to main.
   --commit <sha>        Source commit recorded in release-manifest.json.
+  --native-helper-dir <absolute path>  Include a prebuilt verified macOS helper bundle.
 `);
 }
 
@@ -300,6 +306,9 @@ function makeReleasePackage(options) {
       copyEntry(root, stagingRoot, relPath);
     }
 
+    const nativeHelper = options.nativeHelperDir
+      ? stageBundle(options.nativeHelperDir, path.join(stagingRoot, 'native'), root) : undefined;
+    if (nativeHelper) inspectBundle(path.join(stagingRoot, 'native'), stagingRoot);
     const files = listFiles(stagingRoot);
     execFileSync('tar', ['-czf', tarballPath, '-C', stagingParent, packageRootName], {
       stdio: 'pipe',
@@ -386,6 +395,7 @@ function makeReleasePackage(options) {
       generatedAt: new Date().toISOString(),
       packageRoot: packageRootName,
       requiredRuntime: readRequiredRuntime(root),
+      ...(nativeHelper ? { nativeHelpers: [nativeHelper] } : {}),
       requiredBuilds: {
         web: 'public/v2-built/index.html',
         mobile: 'public/mobile-built/index.html',

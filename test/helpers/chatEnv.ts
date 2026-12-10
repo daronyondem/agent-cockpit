@@ -15,6 +15,7 @@ import type { StreamJobRegistry } from '../../src/services/streamJobRegistry';
 import type { WorkspaceContextService } from '../../src/services/workspaceContext/service';
 import type { SessionFinalizerQueue } from '../../src/services/sessionFinalizerQueue';
 import type { MemoryMcpServer } from '../../src/services/memoryMcp';
+import type { KbSearchMcpServer } from '../../src/services/kbSearchMcp';
 import { MockBackendAdapter } from './mockBackendAdapter';
 
 export const DEFAULT_WORKSPACE = '/tmp/test-workspace';
@@ -41,6 +42,7 @@ export interface ChatRouterEnv {
   workspaceContextService: WorkspaceContextService;
   sessionFinalizers: SessionFinalizerQueue;
   memoryMcp: MemoryMcpServer;
+  kbSearchMcp: KbSearchMcpServer;
   reconcileInterruptedJobs: () => Promise<{ interrupted: number; removed: number }>;
   chatShutdown: () => Promise<void>;
   wsFns: WsFunctions;
@@ -60,13 +62,14 @@ export interface CreateChatRouterEnvOpts {
   installDoctorService?: any;
   cliUpdateService?: any;
   configureDefaultCli?: boolean;
+  tmpDir?: string;
 }
 
 /** Build an isolated Express + WebSocket test server with a fresh ChatService,
     MockBackendAdapter and scratch tmpDir. Each test should create and tear
     down its own env for full isolation. */
 export async function createChatRouterEnv(opts: CreateChatRouterEnvOpts = {}): Promise<ChatRouterEnv> {
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'chatroute-'));
+  const tmpDir = opts.tmpDir || fs.mkdtempSync(path.join(os.tmpdir(), 'chatroute-'));
   const mockBackend = new MockBackendAdapter();
   const backendRegistry = new BackendRegistry();
   backendRegistry.register(mockBackend);
@@ -275,7 +278,7 @@ export async function createChatRouterEnv(opts: CreateChatRouterEnvOpts = {}): P
     });
   };
 
-  return { tmpDir, chatService, mockBackend, backendRegistry, app, server, baseUrl, activeStreams, streamJobs, workspaceContextService, sessionFinalizers, memoryMcp: chatResult.memoryMcp, reconcileInterruptedJobs, chatShutdown, wsFns: wsResult, wsShutdown, request, multipartRequest, connectWs, readWsEvents };
+  return { tmpDir, chatService, mockBackend, backendRegistry, app, server, baseUrl, activeStreams, streamJobs, workspaceContextService, sessionFinalizers, memoryMcp: chatResult.memoryMcp, kbSearchMcp: chatResult.kbSearchMcp, reconcileInterruptedJobs, chatShutdown, wsFns: wsResult, wsShutdown, request, multipartRequest, connectWs, readWsEvents };
 }
 
 async function removeTmpDirWithRetry(tmpDir: string): Promise<void> {
@@ -316,7 +319,7 @@ async function waitForStreamJobRegistryIdle(streamJobs: StreamJobRegistry): Prom
   await streamJobs.listActive();
 }
 
-export async function destroyChatRouterEnv(env: ChatRouterEnv): Promise<void> {
+export async function destroyChatRouterEnv(env: ChatRouterEnv, options: { keepTmpDir?: boolean } = {}): Promise<void> {
   await waitForActiveStreamsToDrain(env.activeStreams);
   await env.sessionFinalizers.waitForIdle();
   env.wsShutdown();
@@ -329,5 +332,5 @@ export async function destroyChatRouterEnv(env: ChatRouterEnv): Promise<void> {
   });
   await new Promise((resolveImmediate) => setImmediate(resolveImmediate));
   await waitForStreamJobRegistryIdle(env.streamJobs);
-  await removeTmpDirWithRetry(env.tmpDir);
+  if (!options.keepTmpDir) await removeTmpDirWithRetry(env.tmpDir);
 }

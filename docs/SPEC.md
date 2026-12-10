@@ -12,6 +12,7 @@
 | 4. Backend Services | [spec-backend-services.md](spec-backend-services.md) | ChatService, adapter system, KB pipeline, update service |
 | 4.2 Grok Build | [spec-grok-build.md](spec-grok-build.md) | ACP transport, profiles/auth, interactions, background work, usage/media, native goals, and compatibility checks |
 | 4.2 Cortex Code chat and setup | [spec-cortex-code.md](spec-cortex-code.md) | CoCo profiles, shared authentication, durable chat/MCP, sequential processors, PNG OCR, native KB, Workspace Context and Routine workflows and processor selection, desktop profile/catalog controls and desktop/mobile decisions, queue/abort/reconnect ownership, honest usage, scoped native mobile media/history, responsive authentication acceptance and optional standalone installation/doctor discovery and version-gated native CLI updates; human remote-browser and platform gates remain pending |
+| 4.2 Antigravity local chat/processors | [spec-antigravity.md](spec-antigravity.md) | Reviewed installed macOS ACP chat, explicit processors, actual KB text/Workspace Context/Routine workflows with stub outreach and real timeout; native lifecycle/browser/usage acceptance; restricted Memory/media/setup/update/platform gates remain independent |
 | 5. Workspace Context Feature | [spec-workspace-context.md](spec-workspace-context.md) | Markdown-first workspace operating memory, CLI-maintained context files, scan and maintenance runs |
 | 6. Workspace Routines | [spec-routines.md](spec-routines.md) | Workspace-owned markdown workflows, scheduled/manual harness runs, proposal installation, run folders, and Telegram outreach destination pairing |
 | 7. Server Initialization & Security | [spec-server-security.md](spec-server-security.md) | Config, startup order, auth, CSRF, CSP |
@@ -27,6 +28,8 @@ Design and planning documents that preserve product intent, implementation plans
 
 | Document | Status | Description |
 |----------|--------|-------------|
+| [design/antigravity-implementation-plan.md](design/antigravity-implementation-plan.md) | Reviewed local chat registered; native app/search and selected desktop/mobile text/decisions/queues/Stop/usage pass | Full phased implementation, scoped evidence and independent remaining-work tracker |
+| [research/antigravity-capability-decisions.md](research/antigravity-capability-decisions.md) | Local tracked-process contract and independent capability deferrals | Public policy, strict processors, goals/agents/steering, billing/isolation/platform residual requirements |
 | [design/cortex-code-implementation-plan.md](design/cortex-code-implementation-plan.md) | Implemented macOS 1.2.35 core/background scope; C54–C59 workflows/deferrals/docs/regression/review preparation complete. C35 strict Memory certified on the exact macOS arm64 build; C26 and native C52/C53 remain pending | CoCo implementation, evidence and residual gates |
 | [research/cortex-code-restricted-processors.md](research/cortex-code-restricted-processors.md) | Native zero-tool headless boundary, strict Memory workflows and exact build/platform gates | CoCo G1/C35 evidence |
 | [design/cortex-code-review.md](design/cortex-code-review.md) | Local review/PR preparation | ADR/mobile review, full implemented scope, validation and residual gates; no external PR/release action |
@@ -57,6 +60,7 @@ Cockpit without reading the implementation specification:
 |----------|-------------|
 | [README.md](README.md) | Public docs entry point that routes to user, deploy, and reference guides. |
 | [user/README.md](user/README.md) | User guide for quickstart, backends, Ollama/OpenCode local models, Memory, Knowledge Base, Workspace Context, Workspace Routines, and mobile PWA. |
+| [user/antigravity.md](user/antigravity.md) | Reviewed installed local-chat setup using terminal login, compatibility checks and independent limitations. |
 | [deploy/README.md](deploy/README.md) | Deploy guide for platform installers, remote access, security, Install Doctor, and updates. |
 | [reference/README.md](reference/README.md) | Technical reference for environment variables, data layout, backend capabilities, development, and testing. |
 | [product-positioning.md](product-positioning.md) | Public-copy message architecture for keeping positioning provider-neutral and user-owned-context focused. |
@@ -67,6 +71,8 @@ Engineering notes that capture empirical findings — not proposals or specs, bu
 
 | Document | Description |
 |----------|-------------|
+| [research/antigravity-acp-evaluation.md](research/antigravity-acp-evaluation.md) | Official 1.5.9 help/anonymous ACP/missing-auth evidence, policy ambiguity and native acceptance gaps; no model/repository data sent. |
+| [research/antigravity-restricted-processors.md](research/antigravity-restricted-processors.md) | A38 research-only headless/custom-agent/request-capture evidence and G11 deferral; restricted Memory stays disabled. |
 | [research/claude-code-interactive.md](research/claude-code-interactive.md) | Research prompt and test matrix for evaluating Claude Code Interactive viability without Remote Control or a user-facing terminal. |
 | [research/claude-code-interactive-report.md](research/claude-code-interactive-report.md) | Findings from the Claude Code Interactive spike: hidden PTY plus transcript watching is viable but private-shape/version-sensitive. |
 | [research/kiro-bedrock-parity.md](research/kiro-bedrock-parity.md) | Differences observed between Kiro (AWS Bedrock-routed) and Claude Code (direct Anthropic API) for Opus 4.7 — image format/dimension caps, ACP stream termination, JSON-RPC error extraction, etc. |

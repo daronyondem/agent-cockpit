@@ -19,6 +19,11 @@ import { detectLibreOffice } from './knowledgeBase/libreOffice';
 import { detectPandoc } from './knowledgeBase/pandoc';
 import { logger } from '../utils/logger';
 import { checkCortexMigrationProfile, CORTEX_MIGRATION_WARNING, isCortexMigrationRuntimePath } from './cortexMigration';
+import {
+  ANTIGRAVITY_MIGRATION_WARNING,
+  checkAntigravityMigrationProfile,
+  isAntigravityMigrationRuntimePath,
+} from './antigravityMigration';
 
 const log = logger.child({ module: 'data-migration' });
 
@@ -676,8 +681,11 @@ export class DataMigrationService {
       warnings.push('AUTH_DATA_DIR is outside AGENT_COCKPIT_DATA_DIR and is not included in this export.');
     }
     const settings = readJsonIfExists(path.join(this.dataRoot, 'chat', 'settings.json')) as Settings | null;
-    if (Array.isArray(settings?.cliProfiles) && (settings.cliProfiles as PersistedCliProfile[])
-      .some(profile => (profile.harness || profile.vendor) === 'cortex-code')) warnings.push(CORTEX_MIGRATION_WARNING);
+    if (Array.isArray(settings?.cliProfiles)) {
+      const profiles = settings.cliProfiles as PersistedCliProfile[];
+      if (profiles.some(profile => (profile.harness || profile.vendor) === 'cortex-code')) warnings.push(CORTEX_MIGRATION_WARNING);
+      if (profiles.some(profile => (profile.harness || profile.vendor) === 'antigravity')) warnings.push(ANTIGRAVITY_MIGRATION_WARNING);
+    }
 
     return {
       schemaVersion: DATA_EXPORT_SCHEMA_VERSION,
@@ -879,6 +887,9 @@ function validateZipEntryName(name: string): void {
   if (normalized.startsWith(DATA_PREFIX) && isCortexMigrationRuntimePath(normalized.slice(DATA_PREFIX.length))) {
     throw new Error('Import bundle contains transient Cortex Code runtime data. Create a new export without native temporary folders.');
   }
+  if (normalized.startsWith(DATA_PREFIX) && isAntigravityMigrationRuntimePath(normalized.slice(DATA_PREFIX.length))) {
+    throw new Error('Import bundle contains transient Google Antigravity runtime data. Create a new export without native temporary folders.');
+  }
 }
 
 function validateDataRelativePath(relativePath: string): void {
@@ -891,6 +902,9 @@ function validateDataRelativePath(relativePath: string): void {
   }
   if (isCortexMigrationRuntimePath(normalized)) {
     throw new Error('Import manifest contains transient Cortex Code runtime data. Create a new export without native temporary folders.');
+  }
+  if (isAntigravityMigrationRuntimePath(normalized)) {
+    throw new Error('Import manifest contains transient Google Antigravity runtime data. Create a new export without native temporary folders.');
   }
 }
 
@@ -1247,6 +1261,7 @@ function exportExclusion(relativePath: string, entry: fs.Dirent): string | null 
   const parts = normalized.split('/');
   const basename = parts[parts.length - 1];
   if (isCortexMigrationRuntimePath(normalized)) return normalized;
+  if (isAntigravityMigrationRuntimePath(normalized)) return normalized;
   if (normalized === 'sessions' || normalized.startsWith('sessions/')) return 'sessions/';
   if (normalized === 'chat/stream-jobs.json') return 'chat/stream-jobs.json';
   if (basename === '.DS_Store') return '.DS_Store';
@@ -1429,6 +1444,7 @@ async function checkCliProfile(profile: PersistedCliProfile, dataRoot: string): 
   const label = `${profile.name || profile.id} (${harness || 'unknown harness'})`;
   if (profile.disabled) return skipped(`${label} is disabled`);
   if (!harness) return warn(`${label} is missing CLI harness; reconfigure this profile.`);
+  if (harness === 'antigravity') return checkAntigravityMigrationProfile({ ...profile, harness }, dataRoot);
   if (harness === 'cortex-code') return checkCortexMigrationProfile({ ...profile, harness }, dataRoot);
   if (harness === 'kiro') return warn(`${label} uses system Kiro CLI auth outside Agent Cockpit; recheck on this machine.`);
   if (harness === 'grok-build' && !profile.configDir && profile.id.startsWith('setup-grok-build-account')) {

@@ -14,6 +14,12 @@ import { resolveGrokCliRuntime } from './backends/grok';
 import { resolveCopilotCliRuntime } from './backends/copilot';
 import { buildCliCommandInvocation, windowsCmdCommandLine, type CliCommandResolution } from './cliCommandResolver';
 import { serverConfiguredCliProfileId } from './cliProfiles';
+import {
+  antigravityExplicitUpdateEnv,
+  antigravityPostUpdateVerified,
+  probeAntigravityUpdateInstallation,
+  resolveAntigravityUpdateRuntime,
+} from './antigravityUpdates';
 import { cortexInstalledUpdateVersion, probeCortexUpdateInstallation, resolveCortexUpdateRuntime } from './cortexUpdates';
 import { ensureWindowsCliToolWrappers } from './windowsCliToolWrappers';
 import type {
@@ -40,6 +46,7 @@ const HARNESS_LABELS: Record<CliHarness, string> = {
   'grok-build': 'Grok Build',
   'cortex-code': 'Cortex Code (CoCo)',
   copilot: 'GitHub Copilot',
+  antigravity: 'Google Antigravity',
 };
 
 const HARNESS_DEFAULT_COMMANDS: Record<CliHarness, string> = {
@@ -50,6 +57,7 @@ const HARNESS_DEFAULT_COMMANDS: Record<CliHarness, string> = {
   'grok-build': 'grok',
   'cortex-code': 'cortex',
   copilot: 'copilot',
+  antigravity: 'agy',
 };
 
 const HARNESS_NPM_PACKAGES: Partial<Record<CliHarness, string>> = {
@@ -165,32 +173,34 @@ export class CliUpdateService {
       };
     }
 
-    // CoCo revalidates its activation path and stable target before mutation.
+    // CoCo and Antigravity revalidate their activation path and target before mutation.
+    const managedStandalone = target.harness === 'cortex-code' || target.harness === 'antigravity';
     this._updateInProgress.add(itemId);
     try {
-      const current = target.harness === 'cortex-code' ? await this._probeTarget(target)
+      const current = managedStandalone ? await this._probeTarget(target)
         : this._items.get(itemId) || await this._probeTarget(target);
-      if (target.harness === 'cortex-code') this._items.set(itemId, current);
+      if (managedStandalone) this._items.set(itemId, current);
       if (!current.updateSupported || !current.updateCommand || current.updateCommand.length === 0) {
         return {
           success: false,
           steps: [],
-          error: current.lastError || 'This CLI installation cannot be updated safely from Agent Cockpit.',
+          error: current.lastError || current.updateCaution || 'This CLI installation cannot be updated safely from Agent Cockpit.',
           item: current,
         };
       }
 
-      if (target.harness === 'cortex-code' && opts.hasActiveStreams?.()) {
+      if (managedStandalone && opts.hasActiveStreams?.()) {
         return { success: false, steps: [], item: current, error: 'Cannot update a CLI while conversations are actively running.' };
       }
       const steps: UpdateStep[] = [];
       const [cmd, ...args] = current.updateCommand;
       try {
-        const out = await this._exec(cmd, args, target.env, UPDATE_TIMEOUT_MS);
+        const execEnv = target.harness === 'antigravity' ? antigravityExplicitUpdateEnv(target.env) : target.env;
+        const out = await this._exec(cmd, args, execEnv, UPDATE_TIMEOUT_MS);
         steps.push({ name: current.updateCommand.join(' '), success: true, output: out.trim() });
       } catch (err: unknown) {
         steps.push({ name: current.updateCommand.join(' '), success: false, output: (err as Error).message });
-        if (target.harness === 'cortex-code') {
+        if (managedStandalone) {
           await opts.onUpdated?.();
           const refreshed = await this._probeTarget(target);
           this._items.set(itemId, refreshed);
@@ -208,6 +218,9 @@ export class CliUpdateService {
       this._lastCheckAt = new Date().toISOString();
       if (target.harness === 'cortex-code' && (refreshed.currentVersion !== current.latestVersion || cortexInstalledUpdateVersion(refreshed.resolvedPath) !== current.latestVersion)) {
         return { success: false, steps, item: refreshed, error: 'Cortex updater finished, but fresh version detection did not verify the selected distribution. Refresh checks before retrying.' };
+      }
+      if (target.harness === 'antigravity' && !(await antigravityPostUpdateVerified(refreshed, current.latestVersion))) {
+        return { success: false, steps, item: refreshed, error: 'Google Antigravity updater finished, but fresh binary and version verification did not confirm the updated standalone build. Refresh checks before retrying.' };
       }
       return { success: true, steps, item: refreshed };
     } finally {
@@ -270,6 +283,7 @@ export class CliUpdateService {
   }
 
   private _runtimeForProfile(profile: CliProfile): CliCommandResolution & { command: string; env: NodeJS.ProcessEnv } {
+    if (profile.harness === 'antigravity') return resolveAntigravityUpdateRuntime(profile, this._appRoot);
     if (profile.harness === 'cortex-code') return resolveCortexUpdateRuntime(profile, this._appRoot);
     if (profile.harness === 'codex') return resolveCodexCliRuntime(profile);
     if (profile.harness === 'claude-code') return resolveClaudeCliRuntime(profile);
@@ -295,7 +309,7 @@ export class CliUpdateService {
       command: runtime.command,
       argsPrefix: runtime.argsPrefix || [],
       windowsCmdShim: !!runtime.windowsCmdShim,
-      PATH: harness === 'cortex-code' ? '' : runtime.env.PATH || '',
+      PATH: harness === 'cortex-code' || harness === 'antigravity' ? '' : runtime.env.PATH || '',
     })).digest('hex').slice(0, 12);
     return `${harness}:${hash}`;
   }
@@ -303,6 +317,15 @@ export class CliUpdateService {
   private async _probeTarget(target: CliRuntimeTarget): Promise<CliUpdateStatus> {
     const base = this._emptyStatus(target);
     try {
+      if (target.harness === 'antigravity') {
+        return {
+          ...base,
+          ...await probeAntigravityUpdateInstallation(
+            target,
+            (cmd, args) => this._exec(cmd, args, target.env, EXEC_TIMEOUT_MS),
+          ),
+        };
+      }
       if (target.harness === 'cortex-code' && process.platform === 'win32' && !/\.exe$/i.test(target.command)) {
         throw new Error('Cortex Code on Windows requires a standalone .exe command');
       }
@@ -523,7 +546,7 @@ export class CliUpdateService {
 }
 
 function isCliHarnessValue(value: unknown): value is CliHarness {
-  return value === 'codex' || value === 'claude-code' || value === 'kiro' || value === 'opencode' || value === 'grok-build' || value === 'cortex-code' || value === 'copilot';
+  return value === 'codex' || value === 'claude-code' || value === 'kiro' || value === 'opencode' || value === 'grok-build' || value === 'cortex-code' || value === 'copilot' || value === 'antigravity';
 }
 
 function inferNpmPrefixFromPackagePath(resolvedPath: string, npmPackage: string): string | null {

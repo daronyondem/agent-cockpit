@@ -102,11 +102,11 @@ export class AgentCockpitAPI {
     return response.backends || [];
   }
 
-  async getCliProfileMetadata(profileID: string): Promise<BackendMetadata> {
+  async getCliProfileMetadata(profileID: string, model?: string): Promise<BackendMetadata> {
     const response = await this.request<{ backend: BackendMetadata }>(
       'GET',
       `/api/chat/cli-profiles/${encodeURIComponent(profileID)}/metadata`,
-      { csrf: true },
+      { csrf: true, query: { model } },
     );
     return response.backend;
   }

@@ -8,8 +8,8 @@ const DEFAULT_BUILD_DIR = path.join(ROOT, 'public', 'v2-built');
 const KIB = 1024;
 
 const DEFAULT_BUDGETS = {
-  // Combined Cortex/Copilot UI and current release dependencies measure 923.2 KiB.
-  totalJs: 924 * KIB,
+  // A30/A42/A43 read-only session preview/cards and Welcome Antigravity check measure 945.2 KiB.
+  totalJs: 945.5 * KIB,
   totalCss: 230 * KIB,
   maxJsAsset: 230 * KIB,
   maxCssAsset: 230 * KIB,
@@ -20,8 +20,8 @@ const DEFAULT_BUDGETS = {
     'markdown-vendor.js': 160 * KIB,
     'kbBrowser.js': 115 * KIB,
     'workspaceSettings.js': 95 * KIB,
-    // Combined native auth/profile controls measure 80.8 KiB.
-    'settingsScreen.js': 81 * KIB,
+    // Focused readiness/catalog controls measure 90.7 KiB; no guided login.
+    'settingsScreen.js': 90.8 * KIB,
     'memoryProcessorSelect.js': 6 * KIB,
     'settingsMigrationTab.js': 20 * KIB,
     'cortexSetup.js': 8 * KIB,

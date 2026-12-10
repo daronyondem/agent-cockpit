@@ -166,6 +166,8 @@ export interface SendMessageOptions {
   /** Server-validated conversation uploads, never arbitrary model/user paths. */
   attachments?: AttachmentMeta[];
   attachmentRoot?: string;
+  /** Server-owned immutable image admission snapshot; never accepted from browser requests. */
+  attachmentImageBytes?: readonly Buffer[];
   /** Explicit native Copilot goal credit window, required on resume. */
   goalAiCreditLimit?: number;
 }

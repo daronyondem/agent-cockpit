@@ -15,6 +15,7 @@
 import path from 'path';
 import os from 'os';
 import crypto from 'crypto';
+import { pathToFileURL } from 'url';
 import { promises as fsp } from 'fs';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
@@ -72,6 +73,7 @@ export async function rasterizeSlidesViaLibreOffice(
         '--headless',
         '--norestore',
         '--nolockcheck',
+        `-env:UserInstallation=${pathToFileURL(path.join(tmpBase, 'lo-profile')).href}`,
         '--convert-to', 'pdf',
         '--outdir', tmpBase,
         inputPath,

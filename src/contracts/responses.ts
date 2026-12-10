@@ -242,7 +242,7 @@ export interface CurrentUserResponse {
 export interface CliProfile {
   id: string;
   name: string;
-  harness: 'codex' | 'claude-code' | 'kiro' | 'opencode' | 'grok-build' | 'cortex-code' | 'copilot';
+  harness: 'codex' | 'claude-code' | 'kiro' | 'opencode' | 'grok-build' | 'cortex-code' | 'copilot' | 'antigravity';
   protocol?: 'standard' | 'interactive';
   opencode?: {
     provider?: string;

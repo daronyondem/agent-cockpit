@@ -235,6 +235,7 @@ export interface ActiveStreamEntry {
   pendingPlanApprovalInput?: string | null;
   pendingPlanApprovalTimer?: NodeJS.Timeout | null;
   abortFinalizing?: Promise<void>;
+  runtimeAbortDrain?: Promise<void>;
   finalizeAbort?: () => Promise<void>;
   terminalFinalizing?: Promise<void>;
   done?: Promise<void>;
