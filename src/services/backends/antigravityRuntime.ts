@@ -137,7 +137,6 @@ export async function resolveAntigravityRuntime(options: AntigravityRuntimeOptio
 
 /** Explicit local chat only. Passive pinning does not authorize another build/platform. */
 export async function resolveAntigravityChatRuntime(options: AntigravityRuntimeOptions): Promise<AntigravityRuntimeCandidate> {
-  if (process.platform !== 'darwin' || process.arch !== 'arm64') throw new AntigravityReadinessError('runtime-unsupported', 'Local Antigravity chat currently requires macOS arm64');
   const profile = options.profile;
   if (profile.configDir || profile.authMode !== 'account' && profile.authMode !== 'server-configured') {
     throw new AntigravityReadinessError('profile-unsupported', 'Antigravity local chat requires existing shared terminal login without a separate configuration home');
@@ -145,6 +144,7 @@ export async function resolveAntigravityChatRuntime(options: AntigravityRuntimeO
   if (Object.keys(profile.env || {}).some(key => /^(HOME$|GEMINI_|AGY_HOME$|AGY_CLI_|AUTO_UPDATER_TEST_MODE$)/i.test(key))) {
     throw new AntigravityReadinessError('profile-unsupported', 'Antigravity profile cannot override shared authentication or managed runtime controls');
   }
+  if (process.platform !== 'darwin' || process.arch !== 'arm64') throw new AntigravityReadinessError('runtime-unsupported', 'Local Antigravity chat currently requires macOS arm64');
   const candidate = await resolveAntigravityRuntime({ ...options, profile: { ...profile,
     command: profile.command || path.join(os.homedir(), '.local/bin/agy') },
   managedEnv: { ...options.managedEnv, HOME: os.homedir(), AUTO_UPDATER_TEST_MODE: undefined } });

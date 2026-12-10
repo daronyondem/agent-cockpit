@@ -227,12 +227,23 @@ export function useRunSelection(options: UseRunSelectionOptions) {
     setSelectedServiceTier(profile?.harness === 'codex' ? (selectedServiceTier || options.settings?.defaultServiceTier) : undefined);
   }
 
+  function getProfileMetadata(profileId?: string, model?: string): BackendMetadata | undefined {
+    if (!profileId) return undefined;
+    if (profileMetadata[profileId]) return profileMetadata[profileId];
+    const matched = options.settings?.cliProfiles?.find((item) => item.id === profileId);
+    const key = JSON.stringify(matched?.harness === 'antigravity'
+      ? { profile: matched, model: model ?? null }
+      : matched || { id: profileId });
+    return profileMetadata[key];
+  }
+
   return {
     availableProfiles,
     selectedProfile,
     runtimeImplemented,
     profileSelectionLocked,
     profileMetadata,
+    getProfileMetadata,
     selectedCliProfileId,
     selectedBackend,
     selectedModel,

@@ -35,6 +35,7 @@ type UseGoalStateOptions = {
   backends: BackendMetadata[];
   clientRef: RefObject<AgentCockpitAPI>;
   profileMetadata: Record<string, BackendMetadata>;
+  getProfileMetadata?: (profileId?: string, model?: string) => BackendMetadata | undefined;
   selectedBackend: string | undefined;
   selectedBackendID: string | undefined;
   selectedCliProfileId: string | undefined;
@@ -122,12 +123,17 @@ export function useGoalState(options: UseGoalStateOptions) {
     if (!conversationID || !conversation || conversation.id !== conversationID) {
       return null;
     }
+    const profileMeta = conversation.cliProfileId
+      ? (options.getProfileMetadata
+        ? options.getProfileMetadata(conversation.cliProfileId, conversation.model)
+        : options.profileMetadata[conversation.cliProfileId])
+      : undefined;
     const conversationGoalCapability = goalCapabilityForBackend(
       options.backends,
       conversation.backend,
-      conversation.cliProfileId ? options.profileMetadata[conversation.cliProfileId] : undefined,
+      profileMeta,
     );
-    if (conversationGoalCapability.status === 'none') {
+    if (conversationGoalCapability.status === 'none' && !(conversation.backend === 'copilot' && !profileMeta)) {
       applyGoalSnapshot(conversationID, null);
       return null;
     }

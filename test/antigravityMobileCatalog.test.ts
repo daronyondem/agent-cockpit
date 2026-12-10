@@ -294,3 +294,77 @@ test.each(['claude-code', 'claude-code-interactive', 'codex', 'grok-build', 'cor
   expect(api.getCliProfileMetadata.mock.calls).toEqual([[other.id]]); expect(selection.selectedEffort).toBe('xhigh');
   expect(selection.claudeCodeModeEnabled).toBe(backendID.startsWith('claude-code')); expect(selection.serviceTierEnabled).toBe(backendID === 'codex');
 });
+
+test('getProfileMetadata resolves keyed Copilot goal capabilities and useGoalState preserves paused goals across refreshes', async () => {
+  const { useGoalState } = loadMobileModule('useGoalState.ts', {
+    react: require('react'),
+    './api': { AgentAPIError: class extends Error {} },
+    './appModel': appModel,
+    '../../../src/contracts/goals': require('../src/contracts/goals'),
+  });
+  const copilot = { id: 'copilot-browser', name: 'Copilot browser fixture', harness: 'copilot' };
+  const copilotMeta: BackendMetadata = {
+    id: 'copilot',
+    label: 'GitHub Copilot',
+    capabilities: { goals: { set: true, status: 'native', pause: true, resume: true, clear: false } },
+    models: [{ id: 'auto', label: 'auto' }],
+  };
+  const pendingMeta = deferred();
+  api.getCliProfileMetadata.mockReset().mockReturnValueOnce(pendingMeta.promise);
+  const pausedGoal = {
+    backend: 'copilot',
+    objective: 'COPILOT_UI_GOAL_PAUSE',
+    status: 'paused',
+    supportedActions: { clear: false, stopTurn: true, pause: true, resume: true },
+    source: 'native',
+  };
+  const getGoal = jest.fn(async () => ({ goal: pausedGoal }));
+  const copilotConv = { id: 'conv-goal', cliProfileId: copilot.id, backend: 'copilot', model: 'auto', messages: [] };
+  let goalHook: any;
+  function GoalHarness({ options }: any) {
+    selection = useRunSelection(options);
+    goalHook = useGoalState({
+      activeConversation: copilotConv,
+      activeConversationRef: { current: copilotConv },
+      backends: [{ id: 'copilot', label: 'GitHub Copilot', capabilities: { goals: false } }],
+      clientRef: { current: { getGoal } },
+      profileMetadata: selection.profileMetadata,
+      getProfileMetadata: selection.getProfileMetadata,
+      selectedBackend: selection.selectedBackend,
+      selectedBackendID: selection.selectedBackendID,
+      selectedCliProfileId: selection.selectedCliProfileId,
+      selectedModel: selection.selectedModel,
+      selectedEffort: selection.selectedEffort,
+      claudeCodeModeForRequest: selection.claudeCodeModeForRequest,
+      claudeCodeModeForSelection: selection.claudeCodeModeForSelection,
+      selectedServiceTier: selection.selectedServiceTier,
+      selectedGoalCapability: selection.selectedGoalCapability,
+      goalCapable: selection.goalCapable,
+      serviceTierEnabled: selection.serviceTierEnabled,
+      isStreaming: false,
+      startStream: jest.fn(),
+      setDraft: jest.fn(),
+      setPendingAttachments: jest.fn(),
+      setPendingInteraction: jest.fn(),
+      setActiveConversation: jest.fn(),
+      setErrorMessage: jest.fn(),
+      applyServerMessage: jest.fn(),
+      onError,
+    });
+    return null;
+  }
+  await act(async () => root.render(createElement(GoalHarness, {
+    options: { activeConversation: copilotConv, settings: { cliProfiles: [copilot] }, clientRef: { current: api }, onError, backends: [] },
+  })));
+  await act(async () => selection.hydrateSelectionFromConversation(copilotConv));
+  expect(selection.getProfileMetadata(copilot.id)).toBeUndefined();
+  await act(async () => { await goalHook.refreshGoalState(copilotConv.id); });
+  expect(getGoal).toHaveBeenCalledTimes(1);
+  expect(goalHook.goal).toMatchObject({ status: 'paused', objective: 'COPILOT_UI_GOAL_PAUSE' });
+
+  await act(async () => pendingMeta.resolve(copilotMeta));
+  expect(selection.getProfileMetadata(copilot.id)).toEqual(copilotMeta);
+  await act(async () => { await goalHook.refreshGoalState(copilotConv.id); });
+  expect(getGoal).toHaveBeenCalledTimes(2);
+  expect(goalHook.goal).toMatchObject({ status: 'paused', objective: 'COPILOT_UI_GOAL_PAUSE' });
+});

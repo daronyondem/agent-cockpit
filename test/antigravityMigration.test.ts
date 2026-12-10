@@ -98,11 +98,15 @@ test('reports unsupported host platform without executing the imported command',
   await expect(fs.stat(path.join(root, 'executed'))).rejects.toMatchObject({ code: 'ENOENT' });
 });
 
-test('rejects configDir and forbidden auth/home overrides without leaking environment secret values', async () => {
+test.each([
+  ['darwin', 'arm64'],
+  ['linux', 'x64'],
+  ['win32', 'x64'],
+] as const)('rejects configDir and forbidden auth/home overrides on %s/%s without leaking environment secret values', async (hostPlatform, hostArch) => {
   const platform = Object.getOwnPropertyDescriptor(process, 'platform')!;
   const arch = Object.getOwnPropertyDescriptor(process, 'arch')!;
-  Object.defineProperty(process, 'platform', { value: 'darwin' });
-  Object.defineProperty(process, 'arch', { value: 'arm64' });
+  Object.defineProperty(process, 'platform', { value: hostPlatform });
+  Object.defineProperty(process, 'arch', { value: hostArch });
   try {
     profile.configDir = path.join(root, 'custom-home');
     const withConfigDir = await checkAntigravityMigrationProfile(profile, root);

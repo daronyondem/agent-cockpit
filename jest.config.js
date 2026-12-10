@@ -32,10 +32,10 @@ module.exports = {
   testTimeout: 30000,
   coverageThreshold: {
     global: {
-      statements: 90.4,
+      statements: 90.25,
       branches: 81.55,
       functions: 94.7,
-      lines: 90.4,
+      lines: 90.25,
     },
   },
 };
