@@ -403,30 +403,31 @@ describe('usage cost estimator', () => {
     expect(estimate.costSnapshot?.pricingEntryId).toBe('anthropic-claude-opus-5.5-family');
   });
 
-  test('uses standard Sonnet 5 pricing', () => {
+  test('uses permanent standard Sonnet 5 pricing', () => {
     const estimate = estimateUsageCost({
       backend: 'claude-code',
       model: 'claude-sonnet-5',
       usage: { ...baseUsage, inputTokens: 1_000_000, cacheReadTokens: 1_000_000, cacheWriteTokens: 1_000_000, outputTokens: 1_000_000 },
     });
     expect(estimate.costSource).toBe('estimated');
-    expect(estimate.estimatedCostUsd).toBeCloseTo(22.05);
+    expect(estimate.estimatedCostUsd).toBeCloseTo(14.7);
     expect(estimate.costSnapshot).toMatchObject({
       pricingEntryId: 'anthropic-claude-sonnet-5-family',
-      effectiveDate: '2026-09-01',
+      effectiveDate: '2026-06-30',
+      verifiedAt: '2026-12-11',
       ratesPerMillion: {
-        input: 3,
-        cachedInput: 0.3,
-        cacheWrite: 3.75,
-        output: 15,
+        input: 2,
+        cachedInput: 0.2,
+        cacheWrite: 2.5,
+        output: 10,
       },
     });
   });
 
-  test('preserves historical introductory Sonnet 5 estimate and costSnapshot', () => {
+  test('preserves historical Sonnet 5 estimate and costSnapshot', () => {
     const historicalSnapshot = {
-      catalogVersion: '2026-07-24',
-      pricedAt: '2026-07-24T00:00:00.000Z',
+      catalogVersion: '2026-11-12',
+      pricedAt: '2026-11-12T00:00:00.000Z',
       provider: 'anthropic' as const,
       model: 'claude-sonnet-5',
       pricingEntryId: 'anthropic-claude-sonnet-5-introductory',
@@ -436,10 +437,10 @@ describe('usage cost estimator', () => {
       currency: 'USD' as const,
       unit: 'tokens' as const,
       ratesPerMillion: {
-        input: 2,
-        cachedInput: 0.2,
-        cacheWrite: 2.5,
-        output: 10,
+        input: 3,
+        cachedInput: 0.3,
+        cacheWrite: 3.75,
+        output: 15,
       },
     };
     const estimate = estimateUsageCost({
@@ -448,12 +449,12 @@ describe('usage cost estimator', () => {
       usage: {
         ...baseUsage,
         costSource: 'estimated',
-        estimatedCostUsd: 14.7,
+        estimatedCostUsd: 22.05,
         costSnapshot: historicalSnapshot,
       },
     });
     expect(estimate.costSource).toBe('estimated');
-    expect(estimate.estimatedCostUsd).toBe(14.7);
+    expect(estimate.estimatedCostUsd).toBe(22.05);
     expect(estimate.costSnapshot).toEqual(historicalSnapshot);
   });
 
@@ -493,6 +494,36 @@ describe('usage cost estimator', () => {
     expect(estimate.costSource).toBe('estimated');
     expect(estimate.estimatedCostUsd).toBeCloseTo(60);
     expect(estimate.costSnapshot?.pricingEntryId).toBe('anthropic-claude-fable-5-family');
+  });
+
+  test('uses Fable 5.2 pricing before the broader Fable 5 glob and for Bedrock inference profile ids', () => {
+    const estimate = estimateUsageCost({
+      backend: 'claude-code',
+      model: 'claude-fable-5-2',
+      usage: { ...baseUsage, inputTokens: 1_000_000, cacheReadTokens: 1_000_000, cacheWriteTokens: 1_000_000, outputTokens: 1_000_000 },
+    });
+    expect(estimate.costSource).toBe('estimated');
+    expect(estimate.estimatedCostUsd).toBeCloseTo(58.2);
+    expect(estimate.costSnapshot).toMatchObject({
+      pricingEntryId: 'anthropic-claude-fable-5.2-family',
+      effectiveDate: '2026-11-09',
+      ratesPerMillion: {
+        input: 8,
+        cachedInput: 0.2,
+        cacheWrite: 10,
+        output: 40,
+      },
+    });
+
+    const bedrockEstimate = estimateUsageCost({
+      backend: 'claude-code',
+      model: 'global.anthropic.claude-fable-5-2',
+      usage: { ...baseUsage, inputTokens: 1_000_000, outputTokens: 1_000_000 },
+    });
+    expect(bedrockEstimate.costSource).toBe('estimated');
+    expect(bedrockEstimate.estimatedCostUsd).toBeCloseTo(48);
+    expect(bedrockEstimate.costSnapshot?.model).toBe('global.anthropic.claude-fable-5-2');
+    expect(bedrockEstimate.costSnapshot?.pricingEntryId).toBe('anthropic-claude-fable-5.2-family');
   });
 
   test('uses Fable 5.1 pricing before the broader Fable 5 glob', () => {
@@ -549,6 +580,43 @@ describe('usage cost estimator', () => {
     expect(estimate.costSource).toBe('estimated');
     expect(estimate.estimatedCostUsd).toBeCloseTo(90);
     expect(estimate.costSnapshot?.pricingEntryId).toBe('anthropic-claude-opus-4.1-family');
+  });
+
+  test('uses Haiku 5.5 short- and long-context pricing around the 100k prompt threshold', () => {
+    const shortEstimate = estimateUsageCost({
+      backend: 'claude-code',
+      model: 'claude-haiku-5-5',
+      usage: { ...baseUsage, inputTokens: 50_000, cacheReadTokens: 25_000, cacheWriteTokens: 25_000, outputTokens: 100_000 },
+    });
+    expect(shortEstimate.costSource).toBe('estimated');
+    expect(shortEstimate.estimatedCostUsd).toBeCloseTo(0.058375);
+    expect(shortEstimate.costSnapshot?.pricingEntryId).toBe('anthropic-claude-haiku-5.5-family');
+    expect(shortEstimate.costSnapshot?.longContextThresholdTokens).toBeUndefined();
+    expect(shortEstimate.costSnapshot?.ratesPerMillion).toEqual({
+      input: 0.1,
+      cachedInput: 0.01,
+      cacheWrite: 0.125,
+      output: 0.5,
+    });
+
+    const longEstimate = estimateUsageCost({
+      backend: 'claude-code',
+      model: 'claude-haiku-5-5',
+      usage: { ...baseUsage, inputTokens: 1_000_000, cacheReadTokens: 1_000_000, cacheWriteTokens: 1_000_000, outputTokens: 1_000_000 },
+    });
+    expect(longEstimate.costSource).toBe('estimated');
+    expect(longEstimate.estimatedCostUsd).toBeCloseTo(3.675);
+    expect(longEstimate.costSnapshot).toMatchObject({
+      pricingEntryId: 'anthropic-claude-haiku-5.5-family',
+      effectiveDate: '2026-10-07',
+      longContextThresholdTokens: 100_000,
+      ratesPerMillion: {
+        input: 0.5,
+        cachedInput: 0.05,
+        cacheWrite: 0.625,
+        output: 2.5,
+      },
+    });
   });
 
   test('uses current Haiku 4.5 pricing before legacy Haiku pricing', () => {

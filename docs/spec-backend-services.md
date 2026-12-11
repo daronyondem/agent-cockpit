@@ -2719,7 +2719,7 @@ cache-write rates and the published 272,000-token long-context threshold.
 `gpt-daybreak-blue-latest` is priced as its current `gpt-5.6-sol` underlying
 alias and does not carry a Fast/priority row because the local Codex catalog
 does not advertise a Fast service tier for that alias. When a token pricing
-entry defines long-context pricing, the OpenAI/Codex calculator compares fresh
+entry defines long-context pricing, the token calculator compares fresh
 input + cache read + cache write tokens to the threshold and applies the
 long-context rates to the full estimated request when that prompt input total
 is greater than the threshold; otherwise it applies the short-context rates.
@@ -2730,17 +2730,22 @@ research preview. See
 long-context pricing shape.
 The Anthropic entries include Claude Opus 5 at $5 input, $0.50 cache read,
 $6.25 five-minute cache write, and $25 output per million tokens. Claude
-Sonnet 5 uses standard rates of $3 input, $0.30 cache read, $3.75
-five-minute cache write, and $15 output per million tokens, effective
-September 1, 2026, after its introductory promotional period. The catalog
-also prices Claude Opus 5.5 ($4 input, $0.20 cache read,
-$5 five-minute cache write, $20 output), Claude Sonnet 5.5 ($2 input, $0.10
-cache read effective October 7, 2026, $2.50 five-minute cache write, $10 output), and Claude Fable 5.1
-($10 input, $0.25 cache read, $12.50 five-minute cache write, $50 output). Their
-`*claude-opus-5-5*`, `*claude-sonnet-5-5*`, and `*claude-fable-5-1*` entries are
-ordered ahead of the broader `*claude-opus-5*`, `*claude-sonnet-5*`, and
-`*claude-fable-5*` globs so `findPricingEntry` (first match wins) resolves the
-newer models to their own rates. Claude effort and Ultracode selections do not change per-token rates;
+Sonnet 5 uses $2 input, $0.20 cache read, $2.50 five-minute cache write, and
+$10 output per million tokens (launched June 30, 2026 as introductory rates and
+made permanent standard rates by Anthropic on August 10, 2026). The catalog
+also prices Claude Fable 5.2 ($8 input, $0.20 cache read, $10 five-minute cache
+write, $40 output), Claude Opus 5.5 ($4 input, $0.20 cache read, $5 five-minute
+cache write, $20 output), Claude Sonnet 5.5 ($2 input, $0.10 cache read
+effective October 7, 2026, $2.50 five-minute cache write, $10 output), Claude
+Fable 5.1 ($10 input, $0.25 cache read, $12.50 five-minute cache write, $50
+output), and Claude Haiku 5.5 ($0.10 input, $0.01 cache read, $0.125
+five-minute cache write, $0.50 output up to 100,000 prompt input tokens; $0.50
+input, $0.05 cache read, $0.625 five-minute cache write, $2.50 output over
+100,000 prompt input tokens). Their `*claude-fable-5-2*`, `*claude-opus-5-5*`,
+`*claude-sonnet-5-5*`, `*claude-fable-5-1*`, and `*claude-haiku-5-5*` entries are
+ordered ahead of the broader `*claude-opus-5*`, `*claude-sonnet-5*`,
+`*claude-fable-5*`, and `*claude-haiku-4-5*` globs so `findPricingEntry` (first
+match wins) resolves the newer models to their own rates. Claude effort and Ultracode selections do not change per-token rates;
 they affect estimates through the actual input/output/cache token counts
 reported by Claude Code.
 Mutable user overrides live under
