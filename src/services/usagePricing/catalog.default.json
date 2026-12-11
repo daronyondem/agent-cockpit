@@ -487,6 +487,21 @@
       }
     },
     {
+      "id": "anthropic-claude-fable-5.2-family",
+      "provider": "anthropic",
+      "modelPattern": "*claude-fable-5-2*",
+      "unit": "tokens",
+      "sourceUrl": "https://platform.claude.com/docs/en/about-claude/pricing",
+      "verifiedAt": "2026-12-11",
+      "effectiveDate": "2026-11-09",
+      "ratesPerMillion": {
+        "input": 8,
+        "cacheWrite": 10,
+        "cachedInput": 0.2,
+        "output": 40
+      }
+    },
+    {
       "id": "anthropic-claude-fable-5.1-family",
       "provider": "anthropic",
       "modelPattern": "*claude-fable-5-1*",
@@ -642,13 +657,13 @@
       "modelPattern": "*claude-sonnet-5*",
       "unit": "tokens",
       "sourceUrl": "https://platform.claude.com/docs/en/about-claude/pricing",
-      "verifiedAt": "2026-09-01",
-      "effectiveDate": "2026-09-01",
+      "verifiedAt": "2026-12-11",
+      "effectiveDate": "2026-06-30",
       "ratesPerMillion": {
-        "input": 3,
-        "cacheWrite": 3.75,
-        "cachedInput": 0.3,
-        "output": 15
+        "input": 2,
+        "cacheWrite": 2.5,
+        "cachedInput": 0.2,
+        "output": 10
       }
     },
     {
@@ -664,6 +679,28 @@
         "cacheWrite": 3.75,
         "cachedInput": 0.3,
         "output": 15
+      }
+    },
+    {
+      "id": "anthropic-claude-haiku-5.5-family",
+      "provider": "anthropic",
+      "modelPattern": "*claude-haiku-5-5*",
+      "unit": "tokens",
+      "sourceUrl": "https://platform.claude.com/docs/en/about-claude/pricing",
+      "verifiedAt": "2026-12-11",
+      "effectiveDate": "2026-10-07",
+      "ratesPerMillion": {
+        "input": 0.1,
+        "cacheWrite": 0.125,
+        "cachedInput": 0.01,
+        "output": 0.5
+      },
+      "longContextThresholdTokens": 100000,
+      "longContextRatesPerMillion": {
+        "input": 0.5,
+        "cacheWrite": 0.625,
+        "cachedInput": 0.05,
+        "output": 2.5
       }
     },
     {
