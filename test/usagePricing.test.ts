@@ -464,8 +464,12 @@ describe('usage cost estimator', () => {
       usage: { ...baseUsage, inputTokens: 1_000_000, cacheReadTokens: 1_000_000, cacheWriteTokens: 1_000_000, outputTokens: 1_000_000 },
     });
     expect(estimate.costSource).toBe('estimated');
-    expect(estimate.estimatedCostUsd).toBeCloseTo(14.7);
-    expect(estimate.costSnapshot?.pricingEntryId).toBe('anthropic-claude-sonnet-5.5-family');
+    expect(estimate.estimatedCostUsd).toBeCloseTo(14.6);
+    expect(estimate.costSnapshot).toMatchObject({
+      pricingEntryId: 'anthropic-claude-sonnet-5.5-family',
+      effectiveDate: '2026-10-07',
+      ratesPerMillion: { cachedInput: 0.1 },
+    });
   });
 
   test('uses Opus 5 pricing for Bedrock inference profile ids', () => {
