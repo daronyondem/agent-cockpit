@@ -425,8 +425,16 @@ describe('usage cost estimator', () => {
 
   test('preserves historical introductory Sonnet 5 estimate and costSnapshot', () => {
     const historicalSnapshot = {
+      catalogVersion: '2026-07-24',
+      pricedAt: '2026-07-24T00:00:00.000Z',
+      provider: 'anthropic' as const,
+      model: 'claude-sonnet-5',
       pricingEntryId: 'anthropic-claude-sonnet-5-introductory',
+      sourceUrl: 'https://platform.claude.com/docs/en/about-claude/pricing',
+      verifiedAt: '2026-07-24',
       effectiveDate: '2026-06-30',
+      currency: 'USD' as const,
+      unit: 'tokens' as const,
       ratesPerMillion: {
         input: 2,
         cachedInput: 0.2,
