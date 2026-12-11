@@ -2734,8 +2734,8 @@ Sonnet 5 uses standard rates of $3 input, $0.30 cache read, $3.75
 five-minute cache write, and $15 output per million tokens, effective
 September 1, 2026, after its introductory promotional period. The catalog
 also prices Claude Opus 5.5 ($4 input, $0.20 cache read,
-$5 five-minute cache write, $20 output), Claude Sonnet 5.5 ($2 input, $0.20
-cache read, $2.50 five-minute cache write, $10 output), and Claude Fable 5.1
+$5 five-minute cache write, $20 output), Claude Sonnet 5.5 ($2 input, $0.10
+cache read effective October 7, 2026, $2.50 five-minute cache write, $10 output), and Claude Fable 5.1
 ($10 input, $0.25 cache read, $12.50 five-minute cache write, $50 output). Their
 `*claude-opus-5-5*`, `*claude-sonnet-5-5*`, and `*claude-fable-5-1*` entries are
 ordered ahead of the broader `*claude-opus-5*`, `*claude-sonnet-5*`, and

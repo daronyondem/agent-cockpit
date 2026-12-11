@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "version": "2026-11-12",
+  "version": "2026-12-11",
   "currency": "USD",
   "entries": [
     {
@@ -627,12 +627,12 @@
       "modelPattern": "*claude-sonnet-5-5*",
       "unit": "tokens",
       "sourceUrl": "https://platform.claude.com/docs/en/about-claude/pricing",
-      "verifiedAt": "2026-09-30",
-      "effectiveDate": "2026-09-30",
+      "verifiedAt": "2026-12-11",
+      "effectiveDate": "2026-10-07",
       "ratesPerMillion": {
         "input": 2,
         "cacheWrite": 2.5,
-        "cachedInput": 0.2,
+        "cachedInput": 0.1,
         "output": 10
       }
     },
