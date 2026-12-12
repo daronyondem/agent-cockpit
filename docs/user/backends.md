@@ -12,6 +12,7 @@ authenticated on the same machine that runs the Agent Cockpit server.
 | Kiro | `kiro-cli` | ACP-based workflows and Kiro-specific projects | Uses ACP over stdin/stdout and reports credits/context percentage rather than token cost. |
 | OpenCode | `opencode` | Multi-provider coding through DeepSeek, Groq, Gemini, OpenRouter, and similar providers | Self-configured provider credentials and model routing. Supports thinking, tool activity, and session resume. |
 | GitHub Copilot | `copilot` | Coding with account-dependent Copilot models | SDK chat, guided shared login, questions/steering, grouped subagents, native goals, usage/quota and verified attachments. [Known gaps](../reference/backend-capabilities.md#copilot-known-capability-gaps) apply. |
+| Google Antigravity | `agy` | Gemini chat and tool-enabled KB, Workspace Context, and Routine workflows | Standalone macOS arm64 CLI with shared terminal login, tool approvals, single-select questions, and PNG input on supported Gemini models. [Setup and limits](antigravity.md). |
 
 For the full feature matrix, see [BACKENDS.md](../../BACKENDS.md).
 

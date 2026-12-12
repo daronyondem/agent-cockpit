@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <em>A local browser cockpit for Claude Code, OpenAI Codex, Kiro, OpenCode, Grok Build, GitHub Copilot, and future command-line AI agents.</em>
+  <em>A local browser cockpit for Claude Code, OpenAI Codex, Kiro, OpenCode, Grok Build, GitHub Copilot, Cortex Code, and Google Antigravity.</em>
 </p>
 
 <p align="center">
@@ -85,9 +85,8 @@ data from the vendor interface you happen to use today.
 ## Core Capabilities
 
 **Unified CLI interface**
-Run Claude Code, OpenAI Codex, Kiro, OpenCode, Grok Build, and GitHub Copilot from a
-browser-based chat surface. Switch backends per conversation while keeping the
-same workspace and interaction model.
+Run supported CLI agents from a browser-based chat surface. Switch backends per
+conversation while keeping the same workspace and interaction model.
 
 **Local open storage**
 Conversation files, session metadata, settings, memory snapshots, and
@@ -150,6 +149,7 @@ passkeys, recovery codes, and optional legacy OAuth compatibility.
 | **Grok Build** | `grok` | Supported; verified on macOS, Windows/Linux validation pending |
 | **Cortex Code (CoCo)** | `cortex` | Verified on 1.2.35/macOS arm64; Ubuntu acceptance pending; Windows x64 runtime implemented, native acceptance pending |
 | **GitHub Copilot** | `copilot` | SDK chat and shared login; [known capability gaps](docs/reference/backend-capabilities.md#copilot-known-capability-gaps) |
+| **Google Antigravity** | `agy` | Chat and tool-enabled processors on macOS Apple Silicon with the standalone CLI and shared terminal login. [Setup and limits](docs/user/antigravity.md). |
 
 See [BACKENDS.md](BACKENDS.md) and [docs/user/backends.md](docs/user/backends.md)
 for feature differences, auth notes, and setup guidance.
@@ -186,6 +186,7 @@ This has three important consequences:
     the official installer or `npm install -g @xai-official/grok`)
   - [GitHub Copilot CLI](https://www.npmjs.com/package/@github/copilot) (`copilot`, install with
     `npm install -g @github/copilot`)
+  - [Google Antigravity CLI](docs/user/antigravity.md) (`agy`, standalone macOS arm64 build)
 - Optional: [LibreOffice](https://www.libreoffice.org/) and/or
   [Pandoc](https://pandoc.org/) on `PATH` for broader Knowledge Base document
   conversion.
