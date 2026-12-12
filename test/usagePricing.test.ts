@@ -105,6 +105,43 @@ describe('usage cost estimator', () => {
     });
   });
 
+  test.each([
+    ['gpt-6.3-astra', 8, 0.4, 10, 40],
+    ['gpt-6.2-sol', 2, 0.1, 2.5, 10],
+    ['gpt-6.2-astra', 8, 0.4, 10, 40],
+    ['gpt-6.1-terra', 1, 0.05, 1.25, 5],
+  ] as const)('estimates %s Standard and Fast above and below the long-context boundary', (
+    model, input, cachedInput, cacheWrite, output,
+  ) => {
+    for (const pricingTier of [undefined, 'priority']) {
+      const tierMultiplier = pricingTier ? 2 : 1;
+      for (const longContext of [false, true]) {
+        const inputMultiplier = tierMultiplier * (longContext ? 2 : 1);
+        const outputMultiplier = tierMultiplier * (longContext ? 1.5 : 1);
+        const estimate = estimateUsageCost({
+          backend: 'codex',
+          model,
+          pricingTier,
+          usage: {
+            ...baseUsage,
+            inputTokens: longContext ? 172_001 : 172_000,
+            cacheReadTokens: 50_000,
+            cacheWriteTokens: 50_000,
+            outputTokens: 1_000,
+          },
+        });
+        expect(estimate.costSource).toBe('estimated');
+        expect(estimate.costSnapshot?.ratesPerMillion).toEqual({
+          input: input * inputMultiplier,
+          cachedInput: cachedInput * inputMultiplier,
+          cacheWrite: cacheWrite * inputMultiplier,
+          output: output * outputMultiplier,
+        });
+        expect(estimate.costSnapshot?.longContextThresholdTokens).toBe(longContext ? 272_000 : undefined);
+      }
+    }
+  });
+
   test('estimates GPT-6 Astra short-context token cost', () => {
     const estimate = estimateUsageCost({
       backend: 'codex',

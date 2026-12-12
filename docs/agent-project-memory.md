@@ -575,7 +575,7 @@ tool is unavailable.
   compatibility work unless explicitly requested.
 - Codex App Server compatibility work spans `src/services/backends/codex.ts`,
   `codexRuntime.ts`, `codexProtocol.ts`, `codexEvents.ts`,
-  `codexStreamDispatch.ts`, `codexArtifacts.ts`, `codexUsage.ts`,
+  `codexStreamDispatch.ts`, `codexArtifacts.ts`, `codexAttachments.ts`, `codexUsage.ts`,
   `codexModels.ts`, `codexExec.ts`, and `codexProcess.ts`. Review and extend
   `test/codexBackend.test.ts` when touching those modules, and use the
   `codex app-server --enable goals generate-ts --out <DIR>` drift-diff

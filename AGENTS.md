@@ -101,7 +101,7 @@ Claude Code Interactive depends on private Claude CLI terminal and transcript be
 
 # Codex Protocol Compatibility
 
-Codex App Server behavior is split across `src/services/backends/codex.ts`, `codexRuntime.ts`, `codexProtocol.ts`, `codexEvents.ts`, `codexStreamDispatch.ts`, `codexArtifacts.ts`, `codexUsage.ts`, `codexModels.ts`, `codexExec.ts`, and `codexProcess.ts`. `codex.ts` remains the public facade and compatibility re-export surface.
+Codex App Server behavior is split across `src/services/backends/codex.ts`, `codexRuntime.ts`, `codexProtocol.ts`, `codexEvents.ts`, `codexStreamDispatch.ts`, `codexArtifacts.ts`, `codexAttachments.ts`, `codexUsage.ts`, `codexModels.ts`, `codexExec.ts`, and `codexProcess.ts`. `codex.ts` remains the public facade and compatibility re-export surface.
 
 - Review and extend `test/codexBackend.test.ts` whenever touching those Codex modules, especially protocol shapes, notification dispatch, turn ownership, subagent demux, usage accounting, process lifecycle, or `codex exec` invocation behavior.
 - When changing hand-typed Codex app-server protocol shapes, run or document the `codex app-server --enable goals generate-ts --out <DIR>` drift-diff procedure from `docs/spec-backend-services.md` and inspect `codexProtocol.ts`, `codexEvents.ts`, `codexModels.ts`, and `codexStreamDispatch.ts`.

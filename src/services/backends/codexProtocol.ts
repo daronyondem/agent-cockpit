@@ -39,6 +39,7 @@ export interface ThreadStartResult {
 
 export interface ThreadResumeResult {
   thread: { id: string };
+  model?: string;
 }
 
 export interface TurnStartResult {

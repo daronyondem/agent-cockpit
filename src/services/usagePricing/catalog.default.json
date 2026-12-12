@@ -4,6 +4,186 @@
   "currency": "USD",
   "entries": [
     {
+      "id": "openai-gpt-6.3-astra-standard",
+      "provider": "openai",
+      "modelPattern": "gpt-6.3-astra",
+      "unit": "tokens",
+      "sourceUrl": "https://developers.openai.com/api/docs/models/gpt-6.3-astra",
+      "verifiedAt": "2026-12-11",
+      "effectiveDate": "2026-12-11",
+      "ratesPerMillion": {
+        "input": 8,
+        "cachedInput": 0.4,
+        "cacheWrite": 10,
+        "output": 40
+      },
+      "longContextThresholdTokens": 272000,
+      "longContextRatesPerMillion": {
+        "input": 16,
+        "cachedInput": 0.8,
+        "cacheWrite": 20,
+        "output": 60
+      }
+    },
+    {
+      "id": "openai-gpt-6.3-astra-priority",
+      "provider": "openai",
+      "modelPattern": "gpt-6.3-astra",
+      "pricingTier": "priority",
+      "unit": "tokens",
+      "sourceUrl": "https://developers.openai.com/api/docs/models/gpt-6.3-astra",
+      "verifiedAt": "2026-12-11",
+      "effectiveDate": "2026-12-11",
+      "ratesPerMillion": {
+        "input": 16,
+        "cachedInput": 0.8,
+        "cacheWrite": 20,
+        "output": 80
+      },
+      "longContextThresholdTokens": 272000,
+      "longContextRatesPerMillion": {
+        "input": 32,
+        "cachedInput": 1.6,
+        "cacheWrite": 40,
+        "output": 120
+      }
+    },
+    {
+      "id": "openai-gpt-6.2-sol-standard",
+      "provider": "openai",
+      "modelPattern": "gpt-6.2-sol",
+      "unit": "tokens",
+      "sourceUrl": "https://developers.openai.com/api/docs/models/gpt-6.2-sol",
+      "verifiedAt": "2026-12-11",
+      "effectiveDate": "2026-11-17",
+      "ratesPerMillion": {
+        "input": 2,
+        "cachedInput": 0.1,
+        "cacheWrite": 2.5,
+        "output": 10
+      },
+      "longContextThresholdTokens": 272000,
+      "longContextRatesPerMillion": {
+        "input": 4,
+        "cachedInput": 0.2,
+        "cacheWrite": 5,
+        "output": 15
+      }
+    },
+    {
+      "id": "openai-gpt-6.2-sol-priority",
+      "provider": "openai",
+      "modelPattern": "gpt-6.2-sol",
+      "pricingTier": "priority",
+      "unit": "tokens",
+      "sourceUrl": "https://developers.openai.com/api/docs/models/gpt-6.2-sol",
+      "verifiedAt": "2026-12-11",
+      "effectiveDate": "2026-11-17",
+      "ratesPerMillion": {
+        "input": 4,
+        "cachedInput": 0.2,
+        "cacheWrite": 5,
+        "output": 20
+      },
+      "longContextThresholdTokens": 272000,
+      "longContextRatesPerMillion": {
+        "input": 8,
+        "cachedInput": 0.4,
+        "cacheWrite": 10,
+        "output": 30
+      }
+    },
+    {
+      "id": "openai-gpt-6.2-astra-standard",
+      "provider": "openai",
+      "modelPattern": "gpt-6.2-astra",
+      "unit": "tokens",
+      "sourceUrl": "https://developers.openai.com/api/docs/models/gpt-6.2-astra",
+      "verifiedAt": "2026-12-11",
+      "effectiveDate": "2026-11-17",
+      "ratesPerMillion": {
+        "input": 8,
+        "cachedInput": 0.4,
+        "cacheWrite": 10,
+        "output": 40
+      },
+      "longContextThresholdTokens": 272000,
+      "longContextRatesPerMillion": {
+        "input": 16,
+        "cachedInput": 0.8,
+        "cacheWrite": 20,
+        "output": 60
+      }
+    },
+    {
+      "id": "openai-gpt-6.2-astra-priority",
+      "provider": "openai",
+      "modelPattern": "gpt-6.2-astra",
+      "pricingTier": "priority",
+      "unit": "tokens",
+      "sourceUrl": "https://developers.openai.com/api/docs/models/gpt-6.2-astra",
+      "verifiedAt": "2026-12-11",
+      "effectiveDate": "2026-11-17",
+      "ratesPerMillion": {
+        "input": 16,
+        "cachedInput": 0.8,
+        "cacheWrite": 20,
+        "output": 80
+      },
+      "longContextThresholdTokens": 272000,
+      "longContextRatesPerMillion": {
+        "input": 32,
+        "cachedInput": 1.6,
+        "cacheWrite": 40,
+        "output": 120
+      }
+    },
+    {
+      "id": "openai-gpt-6.1-terra-standard",
+      "provider": "openai",
+      "modelPattern": "gpt-6.1-terra",
+      "unit": "tokens",
+      "sourceUrl": "https://developers.openai.com/api/docs/models/gpt-6.1-terra",
+      "verifiedAt": "2026-12-11",
+      "effectiveDate": "2026-10-26",
+      "ratesPerMillion": {
+        "input": 1,
+        "cachedInput": 0.05,
+        "cacheWrite": 1.25,
+        "output": 5
+      },
+      "longContextThresholdTokens": 272000,
+      "longContextRatesPerMillion": {
+        "input": 2,
+        "cachedInput": 0.1,
+        "cacheWrite": 2.5,
+        "output": 7.5
+      }
+    },
+    {
+      "id": "openai-gpt-6.1-terra-priority",
+      "provider": "openai",
+      "modelPattern": "gpt-6.1-terra",
+      "pricingTier": "priority",
+      "unit": "tokens",
+      "sourceUrl": "https://developers.openai.com/api/docs/models/gpt-6.1-terra",
+      "verifiedAt": "2026-12-11",
+      "effectiveDate": "2026-10-26",
+      "ratesPerMillion": {
+        "input": 2,
+        "cachedInput": 0.1,
+        "cacheWrite": 2.5,
+        "output": 10
+      },
+      "longContextThresholdTokens": 272000,
+      "longContextRatesPerMillion": {
+        "input": 4,
+        "cachedInput": 0.2,
+        "cacheWrite": 5,
+        "output": 15
+      }
+    },
+    {
       "id": "openai-gpt-6-astra-standard",
       "provider": "openai",
       "modelPattern": "gpt-6-astra",
