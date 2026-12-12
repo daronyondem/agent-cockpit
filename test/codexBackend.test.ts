@@ -273,12 +273,17 @@ describe('CodexAdapter', () => {
     expect(models!.length).toBeGreaterThanOrEqual(3);
     // Exactly one default model
     expect(models!.filter((m) => m.default).length).toBe(1);
-    // Fallback list includes the current Codex CLI model family.
-    const astra = models!.find((m) => m.id === 'gpt-6-astra');
+    expect(models!.map(model => model.id)).toEqual(expect.arrayContaining([
+      'gpt-6.3-astra', 'gpt-6.2-sol', 'gpt-6.2-astra', 'gpt-6.1-terra',
+      'gpt-6.1-sol', 'gpt-6-astra', 'gpt-6-sol', 'gpt-6-luna', 'gpt-5.6-luna',
+    ]));
+    const astra = models!.find((m) => m.id === 'gpt-6.3-astra');
     expect(astra).toBeDefined();
     expect(astra!.default).toBe(true);
     expect(astra!.supportedEffortLevels).toEqual(['low', 'medium', 'high', 'xhigh', 'max', 'ultra']);
-    expect(astra!.capabilities?.input?.image).toBe(true);
+    expect(astra!.capabilities?.input).toEqual({ text: true, image: true });
+    expect(models!.find((m) => m.id === 'gpt-6-luna')?.supportedEffortLevels)
+      .toEqual(['low', 'medium', 'high', 'xhigh', 'max']);
     const gpt56Sol = models!.find((m) => m.id === 'gpt-5.6-sol');
     expect(gpt56Sol).toBeDefined();
     expect(gpt56Sol!.default).toBeUndefined();
@@ -286,6 +291,67 @@ describe('CodexAdapter', () => {
     expect(gpt56Sol!.capabilities?.input?.image).toBe(true);
     const spark = models!.find((m) => m.id === 'gpt-5.3-codex-spark');
     expect(spark?.capabilities?.input).toEqual({ text: true });
+  });
+
+  test.each([
+    { advertised: true, uploaded: true, expectedAudio: true },
+    { advertised: false, uploaded: true, expectedAudio: false },
+    { advertised: true, uploaded: false, expectedAudio: false },
+  ])('sends native audio only for a supported model and explicit upload ($advertised, $uploaded)', async ({
+    advertised, uploaded, expectedAudio,
+  }) => {
+    const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'codex-audio-test-')));
+    const audioPath = path.join(root, 'clip.WAV');
+    const textPath = path.join(root, 'notes.txt');
+    const model = 'gpt-6.3-astra';
+    const message = `Listen to ${audioPath}`;
+    const writes: Array<{ method: string; params?: { input?: unknown[] } }> = [];
+    let adapter!: CodexAdapter;
+    try {
+      fs.writeFileSync(audioPath, 'fixture');
+      fs.writeFileSync(textPath, 'plain text');
+      jest.isolateModules(() => {
+        installCodexAppServerMock((req, emit) => {
+          if (req.method === 'initialize') {
+            setImmediate(() => emit({ id: req.id, result: {} }));
+          } else if (req.method === 'model/list') {
+            const inputModalities = advertised ? ['text', 'image', 'audio'] : ['text', 'image'];
+            setImmediate(() => emit({ id: req.id, result: { data: [{ id: model, inputModalities }] } }));
+          } else if (req.method === 'thread/start') {
+            setImmediate(() => emit({ id: req.id, result: { thread: { id: 'audio-thread' }, model } }));
+          } else if (req.method === 'turn/start') {
+            setImmediate(() => {
+              emit({ id: req.id, result: { turn: { id: 'audio-turn' } } });
+              emit({ method: 'turn/completed', params: { threadId: 'audio-thread', turn: { id: 'audio-turn' } } });
+            });
+          }
+        }, writes);
+        const { CodexAdapter: IsolatedAdapter } = require('../src/services/backends/codex');
+        adapter = new IsolatedAdapter();
+      });
+      const { stream } = adapter.sendMessage(message, {
+        sessionId: 'audio-session',
+        isNewSession: true,
+        workingDir: root,
+        systemPrompt: '',
+        attachmentRoot: root,
+        attachments: [
+          { name: 'notes.txt', path: textPath, kind: 'text' },
+          ...(uploaded ? [{ name: 'clip.WAV', path: audioPath, kind: 'file' as const }] : []),
+        ],
+      });
+      const events = [];
+      for await (const event of stream) events.push(event);
+      expect(events).not.toContainEqual(expect.objectContaining({ type: 'error' }));
+      expect(writes.find(request => request.method === 'turn/start')?.params?.input).toEqual([
+        { type: 'text', text: message, text_elements: [] },
+        ...(expectedAudio ? [{ type: 'localAudio', path: audioPath }] : []),
+      ]);
+    } finally {
+      adapter?.shutdown();
+      jest.dontMock('child_process');
+      fs.rmSync(root, { recursive: true, force: true });
+    }
   });
 
   test('getMetadata falls back when a Windows cmd shim exits before stdin writes complete', async () => {

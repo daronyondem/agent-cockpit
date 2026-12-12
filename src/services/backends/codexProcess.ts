@@ -19,6 +19,7 @@ export interface CodexProcessEntry {
   client: CodexAppServerClient;
   initialized: boolean;
   threadId: string | null;
+  threadModel?: string;
   idleTimer: NodeJS.Timeout | null;
   /** Hash of the mcpServers list this process was spawned with, or '' if none. */
   mcpHash: string;

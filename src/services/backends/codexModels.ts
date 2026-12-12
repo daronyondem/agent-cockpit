@@ -2,8 +2,8 @@ import type { EffortLevel, ModelCapabilities, ModelOption } from '../../types';
 
 const CODEX_SUPPORTED_EFFORTS: EffortLevel[] = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra'];
 const CODEX_FALLBACK_EFFORTS: EffortLevel[] = ['low', 'medium', 'high', 'xhigh'];
-const CODEX_56_FALLBACK_EFFORTS: EffortLevel[] = ['low', 'medium', 'high', 'xhigh', 'max'];
-const CODEX_56_ULTRA_FALLBACK_EFFORTS: EffortLevel[] = ['low', 'medium', 'high', 'xhigh', 'max', 'ultra'];
+const CODEX_MAX_FALLBACK_EFFORTS: EffortLevel[] = ['low', 'medium', 'high', 'xhigh', 'max'];
+const CODEX_ULTRA_FALLBACK_EFFORTS: EffortLevel[] = ['low', 'medium', 'high', 'xhigh', 'max', 'ultra'];
 
 export const CODEX_MODEL_CAPABILITIES: ModelCapabilities = {
   input: { text: true, image: true },
@@ -18,13 +18,85 @@ export const CODEX_MODEL_CAPABILITIES: ModelCapabilities = {
 // lineup churns enough that authoritative discovery beats hardcoding.
 export const FALLBACK_MODELS: ModelOption[] = [
   {
+    id: 'gpt-6.3-astra',
+    label: 'GPT-6.3-Astra',
+    family: 'gpt',
+    description: 'Flagship model for complex coding, visual design, and research.',
+    costTier: 'high',
+    default: true,
+    supportedEffortLevels: CODEX_ULTRA_FALLBACK_EFFORTS,
+    capabilities: CODEX_MODEL_CAPABILITIES,
+  },
+  {
+    id: 'gpt-6.2-sol',
+    label: 'GPT-6.2-Sol',
+    family: 'gpt',
+    description: 'Balanced model for everyday coding and agentic work.',
+    costTier: 'medium',
+    supportedEffortLevels: CODEX_ULTRA_FALLBACK_EFFORTS,
+    capabilities: CODEX_MODEL_CAPABILITIES,
+  },
+  {
+    id: 'gpt-6.2-astra',
+    label: 'GPT-6.2-Astra',
+    family: 'gpt',
+    description: 'Frontier model for complex reasoning and coding.',
+    costTier: 'high',
+    supportedEffortLevels: CODEX_ULTRA_FALLBACK_EFFORTS,
+    capabilities: CODEX_MODEL_CAPABILITIES,
+  },
+  {
+    id: 'gpt-6.1-terra',
+    label: 'GPT-6.1 Terra',
+    family: 'gpt',
+    description: 'Efficient model for visual reasoning, computer use, and writing.',
+    costTier: 'medium',
+    supportedEffortLevels: CODEX_ULTRA_FALLBACK_EFFORTS,
+    capabilities: CODEX_MODEL_CAPABILITIES,
+  },
+  {
+    id: 'gpt-6.1-sol',
+    label: 'GPT-6.1-Sol',
+    family: 'gpt',
+    description: 'Balanced model for everyday coding and agentic work.',
+    costTier: 'medium',
+    supportedEffortLevels: CODEX_ULTRA_FALLBACK_EFFORTS,
+    capabilities: CODEX_MODEL_CAPABILITIES,
+  },
+  {
     id: 'gpt-6-astra',
     label: 'GPT-6-Astra',
     family: 'gpt',
     description: 'Most capable model for complex, demanding work.',
     costTier: 'high',
-    default: true,
-    supportedEffortLevels: CODEX_56_ULTRA_FALLBACK_EFFORTS,
+    supportedEffortLevels: CODEX_ULTRA_FALLBACK_EFFORTS,
+    capabilities: CODEX_MODEL_CAPABILITIES,
+  },
+  {
+    id: 'gpt-6-sol',
+    label: 'GPT-6-Sol',
+    family: 'gpt',
+    description: 'Reliable model for everyday coding and agentic work.',
+    costTier: 'medium',
+    supportedEffortLevels: CODEX_ULTRA_FALLBACK_EFFORTS,
+    capabilities: CODEX_MODEL_CAPABILITIES,
+  },
+  {
+    id: 'gpt-6-luna',
+    label: 'GPT-6-Luna',
+    family: 'gpt',
+    description: 'Fast, low-cost model for high-volume work.',
+    costTier: 'low',
+    supportedEffortLevels: CODEX_MAX_FALLBACK_EFFORTS,
+    capabilities: CODEX_MODEL_CAPABILITIES,
+  },
+  {
+    id: 'gpt-5.6-luna',
+    label: 'GPT-5.6-Luna',
+    family: 'gpt',
+    description: 'Fast and affordable agentic coding model.',
+    costTier: 'low',
+    supportedEffortLevels: CODEX_MAX_FALLBACK_EFFORTS,
     capabilities: CODEX_MODEL_CAPABILITIES,
   },
   {
@@ -33,7 +105,7 @@ export const FALLBACK_MODELS: ModelOption[] = [
     family: 'gpt',
     description: 'Reliable agentic workhorse for everyday tasks.',
     costTier: 'high',
-    supportedEffortLevels: CODEX_56_ULTRA_FALLBACK_EFFORTS,
+    supportedEffortLevels: CODEX_ULTRA_FALLBACK_EFFORTS,
     capabilities: CODEX_MODEL_CAPABILITIES,
   },
   {
@@ -51,16 +123,7 @@ export const FALLBACK_MODELS: ModelOption[] = [
     family: 'gpt',
     description: 'Balanced agentic coding model for everyday work.',
     costTier: 'medium',
-    supportedEffortLevels: CODEX_56_ULTRA_FALLBACK_EFFORTS,
-    capabilities: CODEX_MODEL_CAPABILITIES,
-  },
-  {
-    id: 'gpt-5.6-luna',
-    label: 'GPT-5.6-Luna',
-    family: 'gpt',
-    description: 'Fast and affordable agentic coding model.',
-    costTier: 'low',
-    supportedEffortLevels: CODEX_56_FALLBACK_EFFORTS,
+    supportedEffortLevels: CODEX_ULTRA_FALLBACK_EFFORTS,
     capabilities: CODEX_MODEL_CAPABILITIES,
   },
   {
@@ -118,6 +181,7 @@ export interface CodexModelListEntry {
   supported_reasoning_levels?: CodexReasoningEffortOption[];
   defaultReasoningEffort?: string;
   default_reasoning_level?: string;
+  inputModalities?: string[];
 }
 
 function isEffortLevel(v: unknown): v is EffortLevel {
@@ -143,6 +207,7 @@ export function normalizeCodexModelOption(m: CodexModelListEntry): ModelOption |
   const id = m.id || m.model || m.slug;
   if (!id) return null;
   const supportedEffortLevels = normalizeCodexEfforts(m.supportedReasoningEfforts || m.supported_reasoning_levels);
+  const audio = Array.isArray(m.inputModalities) && m.inputModalities.includes('audio');
   return {
     id,
     label: m.displayName || m.display_name || id,
@@ -153,7 +218,9 @@ export function normalizeCodexModelOption(m: CodexModelListEntry): ModelOption |
     costTier: 'medium',
     default: m.isDefault || m.is_default || false,
     ...(supportedEffortLevels ? { supportedEffortLevels } : {}),
-    capabilities: CODEX_MODEL_CAPABILITIES,
+    capabilities: audio
+      ? { ...CODEX_MODEL_CAPABILITIES, input: { ...CODEX_MODEL_CAPABILITIES.input, audio: true } }
+      : CODEX_MODEL_CAPABILITIES,
   };
 }
 

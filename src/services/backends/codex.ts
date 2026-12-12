@@ -11,6 +11,7 @@ import {
   type ModelListResult,
 } from './codexModels';
 import { runCodexExec } from './codexExec';
+import { isCodexAudioUpload, resolveCodexAudioInput } from './codexAttachments';
 import { CodexAppServerProcessManager, type CodexProcessEntry } from './codexProcess';
 import {
   dispatchCodexNotification,
@@ -526,6 +527,7 @@ export class CodexAdapter extends BaseBackendAdapter {
       const result = await client.request('thread/start', startParams) as ThreadStartResult;
       threadId = result.thread.id;
       entry.threadId = threadId;
+      entry.threadModel = result.model || model;
       console.log(`[codex] Started thread ${threadId} for conv=${convId}`);
       return { threadId, externalSessionId: threadId };
     }
@@ -548,6 +550,7 @@ export class CodexAdapter extends BaseBackendAdapter {
         const result = await client.request('thread/resume', resumeParams) as ThreadResumeResult;
         threadId = result.thread.id;
         entry.threadId = threadId;
+        entry.threadModel = result.model || model;
         const drained = client.drainNotifications((notification) => {
           respondToStaleCodexRequest(client, notification, 'Stale Codex request ignored after thread resume');
         });
@@ -577,6 +580,7 @@ export class CodexAdapter extends BaseBackendAdapter {
         const result = await client.request('thread/start', startParams) as ThreadStartResult;
         threadId = result.thread.id;
         entry.threadId = threadId;
+        entry.threadModel = result.model || model;
         return {
           threadId,
           externalSessionId: threadId,
@@ -846,6 +850,7 @@ export class CodexAdapter extends BaseBackendAdapter {
       const turnParams = buildCodexTurnStartParams(threadId, userInput, model, effort, modelCatalog);
       try {
         const turnResp = await client.request('turn/start', turnParams) as TurnStartResult;
+        entry.threadModel = model || entry.threadModel;
         const turnId = turnResp.turn.id;
         const runtimeEvent = emitRuntimeTurnId(turnId);
         if (runtimeEvent) yield runtimeEvent;
@@ -916,7 +921,7 @@ export class CodexAdapter extends BaseBackendAdapter {
           entry,
           runtime,
           serviceTier,
-          model,
+          model: entry.threadModel,
           toolByItemId,
           emitRuntimeTurnId,
           emittedText,
@@ -1018,8 +1023,20 @@ export class CodexAdapter extends BaseBackendAdapter {
       const turnMessage = recovery
         ? buildHarnessRecoveryPrompt(recovery.metadata, message)
         : message;
-      const userInput = [{ type: 'text', text: turnMessage, text_elements: [] }];
-      const modelCatalog = this._modelsFor(cliProfile);
+      const audioUploads = options.attachments?.filter(isCodexAudioUpload) || [];
+      const selectedModel = model || entry.threadModel;
+      const modelCatalog = audioUploads.length && selectedModel
+        ? await this._getModels(cliProfile)
+        : this._modelsFor(cliProfile);
+      const audioSupported = selectedModel && modelCatalog.find(option => option.id === selectedModel)?.capabilities?.input?.audio;
+      const audioInput = audioSupported && audioUploads.length
+        ? await resolveCodexAudioInput(options.attachmentRoot, audioUploads)
+        : [];
+      if (state.aborted) {
+        yield { type: 'done' };
+        return;
+      }
+      const userInput = [{ type: 'text', text: turnMessage, text_elements: [] }, ...audioInput];
       const turnParams = buildCodexTurnStartParams(threadId, userInput, model, effort, modelCatalog);
 
       // ── Send turn ────────────────────────────────────────────────────
@@ -1042,6 +1059,7 @@ export class CodexAdapter extends BaseBackendAdapter {
 
       try {
         const turnResp = await client.request('turn/start', turnParams) as TurnStartResult;
+        entry.threadModel = selectedModel;
         responseTurnId = turnResp.turn.id;
         const runtimeEvent = emitRuntimeTurnId(responseTurnId);
         if (runtimeEvent) yield runtimeEvent;
@@ -1091,7 +1109,7 @@ export class CodexAdapter extends BaseBackendAdapter {
           entry,
           runtime,
           serviceTier,
-          model,
+          model: entry.threadModel,
           toolByItemId,
           emitRuntimeTurnId,
           emittedText: false,
